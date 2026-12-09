@@ -6,11 +6,11 @@ type Tamano = 'sm' | 'md' | 'lg';
 
 const variantes: Record<Variante, string> = {
   primario:
-    'text-white bg-gradient-to-b from-[#3b82f6] to-marca shadow-boton ring-1 ring-marca-hondo hover:from-marca hover:to-marca-hondo',
+    'text-white bg-gradient-to-b from-[#1f4e7e] to-lateral shadow-boton ring-1 ring-lateral-hondo hover:from-[#245a90] hover:to-[#12355a]',
   secundario:
     'bg-superficie text-tinta ring-1 ring-borde-fuerte shadow-suave hover:bg-papel hover:ring-tinta-tenue/40',
   peligro:
-    'text-white bg-gradient-to-b from-[#f43f5e] to-saldo shadow-boton ring-1 ring-[#be123c] hover:brightness-95',
+    'text-white bg-gradient-to-b from-rojo-claro to-rojo-marca shadow-boton ring-1 ring-rojo-marca hover:brightness-95',
   fantasma: 'text-tinta-suave hover:bg-papel-hondo hover:text-tinta',
 };
 
@@ -32,7 +32,7 @@ export function Boton({
       type={type}
       className={clsx(
         'inline-flex items-center justify-center rounded-lg font-semibold whitespace-nowrap transition',
-        'focus-visible:ring-marca/25 focus-visible:ring-4 focus-visible:outline-none',
+        'focus-visible:ring-celeste/35 focus-visible:ring-4 focus-visible:outline-none',
         'active:translate-y-px disabled:pointer-events-none disabled:opacity-50',
         variantes[variante],
         tamanos[tamano],

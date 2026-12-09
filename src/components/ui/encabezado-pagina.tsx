@@ -10,15 +10,19 @@ export function EncabezadoPagina({
   titulo,
   descripcion,
   acciones,
+  compacto = false,
 }: {
+  compacto?: boolean;
   migas?: Miga[];
   titulo: ReactNode;
   descripcion?: ReactNode;
   acciones?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0 space-y-2">
+    <header
+      className={`flex flex-wrap items-end justify-between gap-4 ${compacto ? 'mb-4' : 'mb-8'}`}
+    >
+      <div className={`min-w-0 ${compacto ? 'space-y-1' : 'space-y-2'}`}>
         {migas.length > 0 ? (
           <nav aria-label="Ruta" className="text-tinta-tenue flex items-center gap-1 text-sm">
             {migas.map((m, i) => (
@@ -35,7 +39,11 @@ export function EncabezadoPagina({
             ))}
           </nav>
         ) : null}
-        <h1 className="text-3xl font-bold tracking-tight sm:text-[2.1rem]">{titulo}</h1>
+        <h1
+          className={`font-bold tracking-tight ${compacto ? 'text-2xl' : 'text-3xl sm:text-[2.1rem]'}`}
+        >
+          {titulo}
+        </h1>
         {descripcion ? <p className="text-tinta-suave max-w-2xl">{descripcion}</p> : null}
       </div>
       {acciones ? <div className="flex flex-wrap items-center gap-2">{acciones}</div> : null}

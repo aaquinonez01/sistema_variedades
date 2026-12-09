@@ -66,6 +66,7 @@ async function Contenido() {
   return (
     <>
       <EncabezadoPagina
+        compacto
         migas={[{ texto: 'Panel', href: '/' }, { texto: 'Cargar stickers' }]}
         titulo="Cargar stickers"
         descripcion={

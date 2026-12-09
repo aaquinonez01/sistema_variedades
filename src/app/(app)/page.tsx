@@ -46,7 +46,7 @@ function AccesoRapido({
       href={href}
       className={
         principal
-          ? 'group shadow-boton ring-marca-hondo to-marca-hondo flex items-center gap-4 rounded-2xl bg-gradient-to-br from-[#3b82f6] p-5 text-white ring-1 transition hover:brightness-105'
+          ? 'group shadow-boton ring-lateral-hondo to-lateral-hondo flex items-center gap-4 rounded-2xl bg-gradient-to-br from-[#1f4e7e] p-5 text-white ring-1 transition hover:brightness-105'
           : 'group bg-superficie border-borde/70 hover:border-borde-fuerte flex items-center gap-4 rounded-2xl border p-5 transition'
       }
     >

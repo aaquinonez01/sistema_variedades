@@ -156,22 +156,21 @@ export function FormularioSticker(props: Props) {
     <form
       onSubmit={guardar}
       noValidate
-      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"
+      className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]"
     >
       <div className="bg-superficie border-borde/70 shadow-suave overflow-hidden rounded-2xl border">
-        <Seccion
-          numero={1}
-          titulo="Ticket y garantía"
-          descripcion="El número del ticket y el documento que dejó."
-        >
-          <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-6 gap-x-4 gap-y-3 px-5 pt-4 pb-5 xl:grid-cols-12">
+          <Grupo texto="Ticket y cliente" />
+          <div className="col-span-2 xl:col-span-2">
             <Campo
               etiqueta="Ticket"
               autoFocus={!modificando}
-              className="font-mono text-lg font-semibold tracking-wide uppercase"
+              className="font-mono text-base font-semibold tracking-wide uppercase"
               error={e.ticketAlquiler?.message}
               {...register('ticketAlquiler')}
             />
+          </div>
+          <div className="col-span-2 xl:col-span-3">
             <Controller
               control={control}
               name="tipoGarantia"
@@ -186,6 +185,8 @@ export function FormularioSticker(props: Props) {
                 />
               )}
             />
+          </div>
+          <div className="col-span-2 xl:col-span-3">
             <Campo
               etiqueta="N.º de documento"
               inputMode="numeric"
@@ -194,20 +195,16 @@ export function FormularioSticker(props: Props) {
               {...register('numeroDocumento')}
             />
           </div>
-        </Seccion>
-
-        <Seccion
-          numero={2}
-          titulo="Cliente"
-          descripcion="A quién llamar si no devuelve el disfraz."
-        >
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="col-span-4 xl:col-span-4">
             <Campo
               etiqueta="Nombre del cliente"
               autoComplete="off"
               error={e.nombreCliente?.message}
               {...register('nombreCliente')}
             />
+          </div>
+          <Grupo texto="Contacto y alquiler" />
+          <div className="col-span-2 xl:col-span-3">
             <Campo
               etiqueta="Celular"
               inputMode="tel"
@@ -216,20 +213,16 @@ export function FormularioSticker(props: Props) {
               {...register('celular')}
             />
           </div>
-        </Seccion>
 
-        <Seccion
-          numero={3}
-          titulo="Alquiler"
-          descripcion="Qué se lleva y cuántas prendas revisar al volver."
-        >
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="col-span-4 xl:col-span-6">
             <Campo
               etiqueta="Descripción del alquiler"
               placeholder="Disfraz de reno"
               error={e.descripcionAlquiler?.message}
               {...register('descripcionAlquiler')}
             />
+          </div>
+          <div className="col-span-2 xl:col-span-3">
             <Campo
               etiqueta="N.º de prendas"
               inputMode="numeric"
@@ -238,10 +231,8 @@ export function FormularioSticker(props: Props) {
               {...register('numeroPrendas')}
             />
           </div>
-        </Seccion>
-
-        <Seccion numero={4} titulo="Pago" descripcion="El saldo se calcula solo.">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <Grupo texto="Pago y fechas" />
+          <div className="col-span-2 xl:col-span-2">
             <Campo
               etiqueta="Valor total"
               inputMode="decimal"
@@ -251,6 +242,8 @@ export function FormularioSticker(props: Props) {
               error={e.valorTotal?.message}
               {...register('valorTotal')}
             />
+          </div>
+          <div className="col-span-2 xl:col-span-2">
             <Campo
               etiqueta="Valor recibido"
               inputMode="decimal"
@@ -260,27 +253,21 @@ export function FormularioSticker(props: Props) {
               error={e.valorRecibido?.message}
               {...register('valorRecibido')}
             />
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Saldo pendiente</span>
-              <span
-                data-testid="saldo-en-vivo"
-                className={clsx(
-                  'flex h-11 items-center rounded-lg px-3 font-mono text-lg font-bold',
-                  saldo && saldo > 0 ? 'bg-saldo-suave text-saldo' : 'bg-papel text-tinta',
-                )}
-              >
-                {saldo === null ? '—' : formatearMonto(Math.max(saldo, 0))}
-              </span>
-            </div>
           </div>
-        </Seccion>
+          <div className="col-span-2 flex flex-col gap-1.5 xl:col-span-2">
+            <span className="text-tinta-suave text-[13px] font-medium">Saldo</span>
+            <span
+              data-testid="saldo-en-vivo"
+              className={clsx(
+                'flex h-10 items-center rounded-lg px-3 font-mono text-base font-bold',
+                saldo && saldo > 0 ? 'bg-saldo-suave text-saldo' : 'bg-papel text-tinta',
+              )}
+            >
+              {saldo === null ? '—' : formatearMonto(Math.max(saldo, 0))}
+            </span>
+          </div>
 
-        <Seccion
-          numero={5}
-          titulo="Fechas y notas"
-          descripcion="Opcional, salvo la fecha de alquiler."
-        >
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="col-span-3 xl:col-span-3">
             <Controller
               control={control}
               name="fechaAlquiler"
@@ -294,6 +281,8 @@ export function FormularioSticker(props: Props) {
                 />
               )}
             />
+          </div>
+          <div className="col-span-3 xl:col-span-3">
             <Controller
               control={control}
               name="fechaDevolucionAcordada"
@@ -307,7 +296,25 @@ export function FormularioSticker(props: Props) {
                 />
               )}
             />
-            {esApartado ? (
+          </div>
+          <div className="col-span-3 flex items-end pb-2 xl:col-span-3">
+            <Controller
+              control={control}
+              name="esApartado"
+              render={({ field }) => (
+                <Interruptor
+                  etiqueta="Es un apartado"
+                  checked={Boolean(field.value)}
+                  onCheckedChange={(v) => {
+                    field.onChange(v);
+                    if (!v) formulario.setValue('fechaApartado', '', { shouldDirty: true });
+                  }}
+                />
+              )}
+            />
+          </div>
+          {esApartado ? (
+            <div className="col-span-3 xl:col-span-3">
               <Controller
                 control={control}
                 name="fechaApartado"
@@ -321,38 +328,19 @@ export function FormularioSticker(props: Props) {
                   />
                 )}
               />
-            ) : (
-              <div className="hidden sm:block" />
-            )}
-            <div className="border-borde/70 bg-papel/60 rounded-xl border px-4 py-3 sm:col-span-3">
-              <Controller
-                control={control}
-                name="esApartado"
-                render={({ field }) => (
-                  <Interruptor
-                    etiqueta="Es un apartado"
-                    ayuda="El cliente dejó un abono y se lleva el disfraz otro día."
-                    checked={Boolean(field.value)}
-                    onCheckedChange={(v) => {
-                      field.onChange(v);
-                      if (!v) formulario.setValue('fechaApartado', '', { shouldDirty: true });
-                    }}
-                  />
-                )}
-              />
             </div>
-            <div className="sm:col-span-3">
-              <Campo
-                etiqueta="Observación"
-                placeholder="Ej.: no llevó el gorrito"
-                error={e.observacion?.message}
-                {...register('observacion')}
-              />
-            </div>
+          ) : null}
+          <div className={clsx('col-span-6', esApartado ? 'xl:col-span-6' : 'xl:col-span-9')}>
+            <Campo
+              etiqueta="Observación"
+              placeholder="Ej.: no llevó el gorrito"
+              error={e.observacion?.message}
+              {...register('observacion')}
+            />
           </div>
-        </Seccion>
+        </div>
 
-        <div className="bg-papel/70 border-borde/70 sticky bottom-0 flex flex-wrap items-center gap-3 border-t px-6 py-4 backdrop-blur">
+        <div className="bg-papel/70 border-borde/70 sticky bottom-0 flex flex-wrap items-center gap-3 border-t px-5 py-3 backdrop-blur">
           <Boton type="submit" tamano="lg" disabled={guardando}>
             {guardando ? 'Guardando…' : modificando ? 'Guardar cambios' : 'Guardar'}{' '}
             <Atajo tecla="Enter" />
@@ -392,7 +380,7 @@ export function FormularioSticker(props: Props) {
         </div>
       </div>
 
-      <aside className="space-y-6 lg:sticky lg:top-8">
+      <aside className="space-y-4 lg:sticky lg:top-6">
         <VistaPrevia
           ticket={String(ticket ?? '')}
           nombre={String(nombre ?? '')}
@@ -409,29 +397,13 @@ export function FormularioSticker(props: Props) {
   );
 }
 
-function Seccion({
-  numero,
-  titulo,
-  descripcion,
-  children,
-}: {
-  numero: number;
-  titulo: string;
-  descripcion: string;
-  children: ReactNode;
-}) {
+/** Rótulo discreto que separa los grupos de campos (en el mismo orden del sticker). */
+function Grupo({ texto }: { texto: string }) {
   return (
-    <fieldset className="border-borde/70 space-y-4 border-b px-6 py-5">
-      <legend className="sr-only">{titulo}</legend>
-      <div aria-hidden className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="bg-marca-suave text-marca grid size-6 shrink-0 translate-y-0.5 place-items-center self-center rounded-full font-mono text-[11px] font-bold">
-          {numero}
-        </span>
-        <span className="font-semibold">{titulo}</span>
-        <span className="text-tinta-tenue text-sm">{descripcion}</span>
-      </div>
-      {children}
-    </fieldset>
+    <p className="text-tinta-tenue col-span-full -mb-1 flex items-center gap-3 pt-1 text-[11px] font-semibold tracking-[0.14em] uppercase first:pt-0">
+      {texto}
+      <span aria-hidden className="bg-borde/80 h-px flex-1" />
+    </p>
   );
 }
 
@@ -455,8 +427,8 @@ function VistaPrevia(p: {
         Vista previa
       </p>
       <div className="bg-superficie shadow-elevado relative overflow-hidden rounded-2xl ring-1 ring-black/5">
-        <div className="bg-guardado-suave text-guardado flex items-end justify-between px-5 pt-5 pb-4">
-          <span className="font-mono text-4xl leading-none font-bold">
+        <div className="bg-guardado-suave text-guardado flex items-end justify-between px-5 pt-4 pb-3">
+          <span className="font-mono text-3xl leading-none font-bold">
             {ticketValido ? normalizarTicket(p.ticket) : p.ticket.toUpperCase() || 'A—'}
           </span>
           <span className="text-[11px] font-semibold tracking-wider uppercase">
@@ -467,7 +439,7 @@ function VistaPrevia(p: {
           <span className="bg-papel absolute -top-2.5 -left-2.5 size-5 rounded-full" />
           <span className="bg-papel absolute -top-2.5 -right-2.5 size-5 rounded-full" />
         </div>
-        <dl className="space-y-3 px-5 py-5 text-sm">
+        <dl className="space-y-2.5 px-5 py-4 text-sm">
           <div>
             <dt className="text-tinta-tenue text-xs">Cliente</dt>
             <dd className="truncate text-base font-semibold">{p.nombre || vacio}</dd>

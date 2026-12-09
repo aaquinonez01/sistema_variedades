@@ -15,6 +15,7 @@ export default defineConfig({
   globalSetup: './e2e/preparar.ts',
   // El servidor de desarrollo compila cada ruta la primera vez que se abre.
   expect: { timeout: 30_000 },
+  timeout: 60_000,
   use: {
     baseURL: `http://localhost:${PUERTO}`,
     trace: 'retain-on-failure',

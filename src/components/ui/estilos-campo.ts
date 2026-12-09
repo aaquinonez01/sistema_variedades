@@ -7,7 +7,7 @@ export function claseControl(error?: boolean, extra?: string) {
     'placeholder:text-tinta-tenue/80 focus-visible:outline-none',
     error
       ? 'border-saldo/70 focus-visible:border-saldo focus-visible:ring-4 focus-visible:ring-saldo/15'
-      : 'border-borde-fuerte hover:border-tinta-tenue/60 focus-visible:border-marca focus-visible:ring-4 focus-visible:ring-marca/15',
+      : 'border-borde-fuerte hover:border-tinta-tenue/60 focus-visible:border-celeste focus-visible:ring-4 focus-visible:ring-celeste/20',
     extra,
   );
 }

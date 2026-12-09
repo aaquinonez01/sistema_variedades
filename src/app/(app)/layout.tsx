@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { nombreDeRol, puede } from '@/lib/permisos';
@@ -9,22 +10,21 @@ import { Navegacion, type ClaveNavegacion } from './navegacion';
 function Marca() {
   return (
     <Link href="/" className="flex items-center gap-3 px-1">
-      <span className="text-marca relative grid size-10 place-items-center rounded-xl bg-white font-mono text-sm font-bold shadow-sm">
-        RG
-        <span
-          aria-hidden
-          className="bg-lateral absolute top-1/2 -left-1.5 size-3 -translate-y-1/2 rounded-full"
-        />
-        <span
-          aria-hidden
-          className="bg-lateral absolute top-1/2 -right-1.5 size-3 -translate-y-1/2 rounded-full"
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-white/20">
+        <Image
+          src="/marca/isotipo.png"
+          alt=""
+          width={449}
+          height={350}
+          className="h-auto w-full"
+          priority
         />
       </span>
       <span className="hidden leading-tight sm:block">
-        <span className="font-titulo block text-[15px] font-bold text-white">
-          Registro de Garantías
+        <span className="font-titulo block text-[15px] font-bold tracking-tight text-white">
+          Variedades Alejandra
         </span>
-        <span className="block text-xs text-white/45">Alquiler de disfraces</span>
+        <span className="block text-xs text-white/55">Registro de garantías</span>
       </span>
     </Link>
   );
@@ -68,12 +68,13 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
       <AtajosGlobales />
       <aside className="bg-lateral sticky top-0 z-20 flex flex-col px-4 py-3 lg:h-screen lg:px-5 lg:py-6">
+        <span aria-hidden className="franja-marca absolute inset-x-0 top-0 h-1" />
         <Suspense fallback={<div className="h-10" />}>
           <BarraLateral />
         </Suspense>
       </aside>
-      <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
-        <div className="mx-auto max-w-6xl">{children}</div>
+      <main className="min-w-0 px-5 py-6 sm:px-8 lg:px-10 lg:py-7">
+        <div className="mx-auto max-w-[1480px]">{children}</div>
       </main>
     </div>
   );
