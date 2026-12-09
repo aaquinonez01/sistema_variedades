@@ -50,7 +50,7 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
 
       <header
         data-testid="cabecera"
-        className="bg-superficie border-borde/70 flex flex-col overflow-hidden rounded-2xl border shadow-[0_10px_30px_-18px_rgb(31_27_22/0.35)] sm:flex-row"
+        className="bg-superficie border-borde/70 shadow-flotante flex flex-col overflow-hidden rounded-2xl border sm:flex-row"
       >
         <div
           className={`flex flex-col justify-center px-8 py-6 ${

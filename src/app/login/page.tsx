@@ -15,7 +15,7 @@ async function Formulario({ searchParams }: { searchParams: PageProps<'/login'>[
 export default function Login({ searchParams }: PageProps<'/login'>) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <section className="bg-marca relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="from-lateral relative hidden overflow-hidden bg-gradient-to-br to-[#1e3a8a] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <p className="text-sm font-semibold tracking-[0.2em] text-white/70 uppercase">
           Registro de Garantías
         </p>

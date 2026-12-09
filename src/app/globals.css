@@ -2,38 +2,44 @@
 
 /*
  * Sistema de diseño — Registro de Garantías
- * Papel cálido + tinta oscura; el color solo comunica estado:
- *   ámbar = documento guardado, verde = retirado, coral = saldo pendiente.
- * La marca (berenjena) se reserva para acciones principales y el foco.
+ * Claro con marca fuerte: superficies blancas sobre gris azulado, barra lateral azul profundo,
+ * un solo acento azul para acciones. El color de estado solo comunica estado:
+ *   ámbar = documento guardado · verde = retirado · coral = saldo pendiente.
  */
 @theme {
   --font-titulo: var(--fuente-titulo), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--fuente-texto), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--fuente-mono), ui-monospace, monospace;
 
-  --color-papel: #fbf7f0;
-  --color-papel-hondo: #f3ecdf;
-  --color-superficie: #fffdf9;
-  --color-tinta: #1f1b16;
-  --color-tinta-suave: #5c5347;
-  --color-tinta-tenue: #8a8072;
-  --color-borde: #e4dccd;
-  --color-borde-fuerte: #cfc4b0;
+  --color-papel: #f6f8fb;
+  --color-papel-hondo: #eef2f7;
+  --color-superficie: #ffffff;
+  --color-tinta: #0f172a;
+  --color-tinta-suave: #475569;
+  --color-tinta-tenue: #64748b;
+  --color-borde: #e2e8f0;
+  --color-borde-fuerte: #cbd5e1;
 
-  --color-marca: #5b2a86;
-  --color-marca-hondo: #431d64;
-  --color-marca-suave: #efe6f7;
+  --color-lateral: #0f2a5c;
+  --color-lateral-hondo: #0b2149;
 
-  --color-guardado: #a15c07;
-  --color-guardado-suave: #fdf0d5;
-  --color-retirado: #2f7d4f;
-  --color-retirado-suave: #e1f2e7;
-  --color-saldo: #c2412d;
-  --color-saldo-suave: #fde6e1;
+  --color-marca: #2563eb;
+  --color-marca-hondo: #1d4ed8;
+  --color-marca-suave: #eff4ff;
+
+  --color-guardado: #b45309;
+  --color-guardado-suave: #fef3c7;
+  --color-retirado: #15803d;
+  --color-retirado-suave: #dcfce7;
+  --color-saldo: #e11d48;
+  --color-saldo-suave: #ffe4e6;
 
   --radius-ticket: 14px;
-  --shadow-ticket: 0 1px 0 rgb(31 27 22 / 0.04), 0 8px 24px -12px rgb(31 27 22 / 0.25);
-  --shadow-elevado: 0 2px 4px rgb(31 27 22 / 0.06), 0 16px 40px -16px rgb(31 27 22 / 0.3);
+  --shadow-suave: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-ticket: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 12px -6px rgb(15 23 42 / 0.08);
+  --shadow-flotante: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -12px rgb(15 23 42 / 0.18);
+  --shadow-elevado: 0 2px 4px rgb(15 23 42 / 0.06), 0 24px 48px -16px rgb(15 23 42 / 0.25);
+  --shadow-boton: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(15 23 42 / 0.2);
 }
 
 @layer base {
@@ -45,6 +51,7 @@
     background-color: var(--color-papel);
     color: var(--color-tinta);
     font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
     -webkit-font-smoothing: antialiased;
   }
 
@@ -61,6 +68,40 @@
   }
 
   ::selection {
-    background: var(--color-marca-suave);
+    background: #dbe6fe;
   }
+}
+
+/* Calendario (react-day-picker) con los tokens del sistema */
+.rdp-root {
+  --rdp-accent-color: var(--color-marca);
+  --rdp-accent-background-color: var(--color-marca-suave);
+  --rdp-day-height: 36px;
+  --rdp-day-width: 36px;
+  --rdp-day_button-height: 34px;
+  --rdp-day_button-width: 34px;
+  --rdp-day_button-border-radius: 8px;
+  --rdp-selected-border: 0;
+  --rdp-today-color: var(--color-marca);
+  font-size: 14px;
+}
+.rdp-root .rdp-selected .rdp-day_button {
+  background: var(--color-marca);
+  color: white;
+  font-weight: 600;
+}
+.rdp-root .rdp-day_button:hover:not([disabled]) {
+  background: var(--color-papel-hondo);
+}
+.rdp-root .rdp-selected .rdp-day_button:hover {
+  background: var(--color-marca-hondo);
+}
+.rdp-root .rdp-caption_label {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.rdp-root .rdp-weekday {
+  color: var(--color-tinta-tenue);
+  font-size: 12px;
+  font-weight: 500;
 }

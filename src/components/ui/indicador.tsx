@@ -26,7 +26,7 @@ export function Indicador({
   tono?: Tono;
 }) {
   return (
-    <div className="bg-superficie border-borde/70 rounded-2xl border p-5 shadow-[0_1px_2px_rgb(31_27_22/0.04)]">
+    <div className="bg-superficie border-borde/70 shadow-suave rounded-2xl border p-5">
       <div className="flex items-center justify-between">
         <p className="text-tinta-suave text-sm font-medium">{etiqueta}</p>
         <span className={clsx('grid size-9 place-items-center rounded-xl', tonos[tono])}>

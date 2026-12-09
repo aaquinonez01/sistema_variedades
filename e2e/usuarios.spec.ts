@@ -17,7 +17,8 @@ test.describe('Usuarios', () => {
     await formulario.getByLabel('Nombre').fill('Pedro Salas');
     await formulario.getByLabel('Usuario').fill('pedro');
     await formulario.getByLabel('Contraseña').fill('clave-pedro-1');
-    await formulario.getByLabel('Rol').selectOption('DEVOLUCION');
+    await formulario.getByLabel('Rol').click();
+    await page.getByRole('option', { name: /Empleado de devolución/ }).click();
     await formulario.getByRole('button', { name: 'Crear usuario' }).click();
     const fila = page.getByTestId('usuario-pedro');
     await expect(fila).toContainText('Pedro Salas');

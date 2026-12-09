@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
-const titulo = Bricolage_Grotesque({ variable: '--fuente-titulo', subsets: ['latin'] });
+const titulo = Plus_Jakarta_Sans({ variable: '--fuente-titulo', subsets: ['latin'] });
 const texto = Inter({ variable: '--fuente-texto', subsets: ['latin'] });
 const mono = JetBrains_Mono({ variable: '--fuente-mono', subsets: ['latin'] });
 

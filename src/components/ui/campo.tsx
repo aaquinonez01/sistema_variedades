@@ -1,17 +1,21 @@
 import { clsx } from 'clsx';
-import { forwardRef, useId, type InputHTMLAttributes } from 'react';
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Atajo } from './atajo';
+import { claseControl, claseEtiqueta } from './estilos-campo';
+import { MensajeCampo } from './mensaje-campo';
 
 type Props = InputHTMLAttributes<HTMLInputElement> & {
   etiqueta: string;
   error?: string;
   ayuda?: string;
   atajo?: string;
+  /** Texto o ícono fijo dentro del campo, a la izquierda (p. ej. "$"). */
+  prefijo?: ReactNode;
 };
 
-/** Campo de formulario: etiqueta, input, ayuda y error accesibles. */
+/** Campo de texto: etiqueta, control, ayuda y error accesibles. */
 export const Campo = forwardRef<HTMLInputElement, Props>(function Campo(
-  { etiqueta, error, ayuda, atajo, className, id, ...props },
+  { etiqueta, error, ayuda, atajo, prefijo, className, id, ...props },
   ref,
 ) {
   const generado = useId();
@@ -21,32 +25,26 @@ export const Campo = forwardRef<HTMLInputElement, Props>(function Campo(
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="flex items-center justify-between text-sm font-medium">
+      <label htmlFor={inputId} className={clsx('flex items-center justify-between', claseEtiqueta)}>
         <span>{etiqueta}</span>
         {atajo ? <Atajo tecla={atajo} /> : null}
       </label>
-      <input
-        ref={ref}
-        id={inputId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={descripcion ? descripcionId : undefined}
-        className={clsx(
-          'bg-superficie h-11 rounded-lg border px-3 text-base transition-colors',
-          'placeholder:text-tinta-tenue focus-visible:border-marca focus-visible:outline-none',
-          'focus-visible:ring-marca/20 focus-visible:ring-4',
-          error ? 'border-saldo' : 'border-borde-fuerte hover:border-tinta-tenue',
-          className,
-        )}
-        {...props}
-      />
-      {descripcion ? (
-        <p
-          id={descripcionId}
-          className={clsx('text-sm', error ? 'text-saldo font-medium' : 'text-tinta-suave')}
-        >
-          {descripcion}
-        </p>
-      ) : null}
+      <div className="relative">
+        {prefijo ? (
+          <span className="text-tinta-tenue pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-medium">
+            {prefijo}
+          </span>
+        ) : null}
+        <input
+          ref={ref}
+          id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={descripcion ? descripcionId : undefined}
+          className={claseControl(!!error, clsx(prefijo ? 'pr-3 pl-7' : 'px-3', className))}
+          {...props}
+        />
+      </div>
+      <MensajeCampo id={descripcionId} error={error} ayuda={ayuda} />
     </div>
   );
 });

@@ -20,10 +20,7 @@ export function Tarjeta({
 } & React.HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={clsx(
-        'bg-superficie border-borde/70 rounded-2xl border shadow-[0_1px_2px_rgb(31_27_22/0.04)]',
-        className,
-      )}
+      className={clsx('bg-superficie border-borde/70 shadow-suave rounded-2xl border', className)}
       {...props}
     >
       {titulo ? (

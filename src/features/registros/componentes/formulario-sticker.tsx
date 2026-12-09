@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { clsx } from 'clsx';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useState, useTransition, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Atajo } from '@/components/ui/atajo';
 import { Boton } from '@/components/ui/boton';
 import { Campo } from '@/components/ui/campo';
-import { Casilla } from '@/components/ui/casilla';
+import { CampoFecha } from '@/components/ui/campo-fecha';
+import { Interruptor } from '@/components/ui/interruptor';
 import { formatearMonto } from '@/components/ui/monto';
 import { Selector } from '@/components/ui/selector';
 import { calcularSaldo, parseMonto } from '@/lib/dominio/montos';
@@ -24,7 +25,18 @@ import {
   type NuevoRegistroEntrada,
 } from '../esquemas';
 
-const opcionesGarantia = TIPOS_GARANTIA.map((t) => ({ valor: t, texto: nombreDeGarantia[t] }));
+const detalleGarantia: Record<(typeof TIPOS_GARANTIA)[number], string> = {
+  CEDULA: 'La más común',
+  LICENCIA: 'Licencia de conducir',
+  CERT_VOTACION: 'Certificado de votación',
+  PASAPORTE: 'Pasaporte vigente',
+  NINGUNO: 'Se anota en observación',
+};
+const opcionesGarantia = TIPOS_GARANTIA.map((t) => ({
+  valor: t,
+  texto: nombreDeGarantia[t],
+  detalle: detalleGarantia[t],
+}));
 
 function valoresIniciales(ticket: string, hoy: string): NuevoRegistroEntrada {
   return {
@@ -74,8 +86,17 @@ export function FormularioSticker(props: Props) {
     resolver: zodResolver(esquemaNuevoRegistro),
     defaultValues: modificando ? props.valores : valoresIniciales(props.ticketSugerido, hoy),
   });
-  const { register, handleSubmit, reset, setError, setFocus, watch, getValues, formState } =
-    formulario;
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    setFocus,
+    watch,
+    getValues,
+    formState,
+  } = formulario;
   const e = formState.errors;
   // Leído al renderizar para que React Hook Form lleve la cuenta de los campos tocados.
   const camposTocados = formState.dirtyFields;
@@ -137,7 +158,7 @@ export function FormularioSticker(props: Props) {
       noValidate
       className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"
     >
-      <div className="bg-superficie border-borde/70 overflow-hidden rounded-2xl border shadow-[0_1px_2px_rgb(31_27_22/0.04)]">
+      <div className="bg-superficie border-borde/70 shadow-suave overflow-hidden rounded-2xl border">
         <Seccion
           numero={1}
           titulo="Ticket y garantía"
@@ -151,11 +172,19 @@ export function FormularioSticker(props: Props) {
               error={e.ticketAlquiler?.message}
               {...register('ticketAlquiler')}
             />
-            <Selector
-              etiqueta="Tipo de garantía"
-              opciones={opcionesGarantia}
-              error={e.tipoGarantia?.message}
-              {...register('tipoGarantia')}
+            <Controller
+              control={control}
+              name="tipoGarantia"
+              render={({ field }) => (
+                <Selector
+                  etiqueta="Tipo de garantía"
+                  opciones={opcionesGarantia}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={e.tipoGarantia?.message}
+                />
+              )}
             />
             <Campo
               etiqueta="N.º de documento"
@@ -216,7 +245,8 @@ export function FormularioSticker(props: Props) {
             <Campo
               etiqueta="Valor total"
               inputMode="decimal"
-              placeholder="$0.00"
+              prefijo="$"
+              placeholder="0.00"
               className="font-mono"
               error={e.valorTotal?.message}
               {...register('valorTotal')}
@@ -224,7 +254,8 @@ export function FormularioSticker(props: Props) {
             <Campo
               etiqueta="Valor recibido"
               inputMode="decimal"
-              placeholder="$0.00"
+              prefijo="$"
+              placeholder="0.00"
               className="font-mono"
               error={e.valorRecibido?.message}
               {...register('valorRecibido')}
@@ -250,28 +281,65 @@ export function FormularioSticker(props: Props) {
           descripcion="Opcional, salvo la fecha de alquiler."
         >
           <div className="grid gap-4 sm:grid-cols-3">
-            <Campo
-              etiqueta="Fecha de alquiler"
-              type="date"
-              error={e.fechaAlquiler?.message}
-              {...register('fechaAlquiler')}
-            />
-            <Campo
-              etiqueta="Devolución acordada"
-              type="date"
-              error={e.fechaDevolucionAcordada?.message}
-              {...register('fechaDevolucionAcordada')}
-            />
-            <div className="flex flex-col justify-end gap-2">
-              <Casilla etiqueta="Es un apartado" {...register('esApartado')} />
-              {esApartado ? (
-                <Campo
-                  etiqueta="Fecha del apartado"
-                  type="date"
-                  error={e.fechaApartado?.message}
-                  {...register('fechaApartado')}
+            <Controller
+              control={control}
+              name="fechaAlquiler"
+              render={({ field }) => (
+                <CampoFecha
+                  etiqueta="Fecha de alquiler"
+                  value={String(field.value ?? '')}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={e.fechaAlquiler?.message}
                 />
-              ) : null}
+              )}
+            />
+            <Controller
+              control={control}
+              name="fechaDevolucionAcordada"
+              render={({ field }) => (
+                <CampoFecha
+                  etiqueta="Devolución acordada"
+                  value={String(field.value ?? '')}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={e.fechaDevolucionAcordada?.message}
+                />
+              )}
+            />
+            {esApartado ? (
+              <Controller
+                control={control}
+                name="fechaApartado"
+                render={({ field }) => (
+                  <CampoFecha
+                    etiqueta="Fecha del apartado"
+                    value={String(field.value ?? '')}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    error={e.fechaApartado?.message}
+                  />
+                )}
+              />
+            ) : (
+              <div className="hidden sm:block" />
+            )}
+            <div className="border-borde/70 bg-papel/60 rounded-xl border px-4 py-3 sm:col-span-3">
+              <Controller
+                control={control}
+                name="esApartado"
+                render={({ field }) => (
+                  <Interruptor
+                    etiqueta="Es un apartado"
+                    ayuda="El cliente dejó un abono y se lleva el disfraz otro día."
+                    checked={Boolean(field.value)}
+                    onCheckedChange={(v) => {
+                      field.onChange(v);
+                      if (!v) formulario.setValue('fechaApartado', '', { shouldDirty: true });
+                    }}
+                  />
+                )}
+              />
             </div>
             <div className="sm:col-span-3">
               <Campo
@@ -386,7 +454,7 @@ function VistaPrevia(p: {
       <p className="text-tinta-tenue text-xs font-semibold tracking-[0.14em] uppercase">
         Vista previa
       </p>
-      <div className="bg-superficie relative overflow-hidden rounded-2xl shadow-[0_18px_40px_-20px_rgb(31_27_22/0.45)] ring-1 ring-black/5">
+      <div className="bg-superficie shadow-elevado relative overflow-hidden rounded-2xl ring-1 ring-black/5">
         <div className="bg-guardado-suave text-guardado flex items-end justify-between px-5 pt-5 pb-4">
           <span className="font-mono text-4xl leading-none font-bold">
             {ticketValido ? normalizarTicket(p.ticket) : p.ticket.toUpperCase() || 'A—'}

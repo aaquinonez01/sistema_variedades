@@ -9,15 +9,15 @@ import { Navegacion, type ClaveNavegacion } from './navegacion';
 function Marca() {
   return (
     <Link href="/" className="flex items-center gap-3 px-1">
-      <span className="relative grid size-10 place-items-center rounded-xl bg-[#f6d48c] font-mono text-sm font-bold text-[#5a3a05] shadow-inner">
+      <span className="text-marca relative grid size-10 place-items-center rounded-xl bg-white font-mono text-sm font-bold shadow-sm">
         RG
         <span
           aria-hidden
-          className="absolute top-1/2 -left-1.5 size-3 -translate-y-1/2 rounded-full bg-[#1b1712]"
+          className="bg-lateral absolute top-1/2 -left-1.5 size-3 -translate-y-1/2 rounded-full"
         />
         <span
           aria-hidden
-          className="absolute top-1/2 -right-1.5 size-3 -translate-y-1/2 rounded-full bg-[#1b1712]"
+          className="bg-lateral absolute top-1/2 -right-1.5 size-3 -translate-y-1/2 rounded-full"
         />
       </span>
       <span className="hidden leading-tight sm:block">
@@ -49,8 +49,8 @@ async function BarraLateral() {
           <Navegacion secciones={secciones} />
         </div>
       </div>
-      <div className="mt-auto hidden items-center gap-3 rounded-xl bg-white/[0.05] p-3 lg:flex">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#c9a7ef] text-sm font-bold text-[#2c1145]">
+      <div className="mt-auto hidden items-center gap-3 rounded-xl bg-white/[0.07] p-3 ring-1 ring-white/10 lg:flex">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-sm font-bold text-white ring-1 ring-white/25">
           {u.nombre.charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
@@ -67,7 +67,7 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
       <AtajosGlobales />
-      <aside className="sticky top-0 z-20 flex flex-col bg-[#1b1712] px-4 py-3 lg:h-screen lg:px-5 lg:py-6">
+      <aside className="bg-lateral sticky top-0 z-20 flex flex-col px-4 py-3 lg:h-screen lg:px-5 lg:py-6">
         <Suspense fallback={<div className="h-10" />}>
           <BarraLateral />
         </Suspense>

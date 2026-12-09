@@ -29,7 +29,7 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
     <form
       action="/buscar"
       role="search"
-      className="bg-superficie border-borde/70 flex flex-col gap-2 rounded-2xl border p-2 shadow-[0_10px_30px_-18px_rgb(31_27_22/0.35)] sm:flex-row sm:items-center"
+      className="bg-superficie border-borde/70 shadow-flotante flex flex-col gap-2 rounded-2xl border p-2 sm:flex-row sm:items-center"
     >
       <label className="flex flex-1 items-center gap-3 px-3">
         <Search aria-hidden className="text-tinta-tenue size-5 shrink-0" />

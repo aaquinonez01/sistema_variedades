@@ -2,18 +2,22 @@ import { clsx } from 'clsx';
 import type { ButtonHTMLAttributes } from 'react';
 
 type Variante = 'primario' | 'secundario' | 'peligro' | 'fantasma';
-type Tamano = 'md' | 'lg';
+type Tamano = 'sm' | 'md' | 'lg';
 
 const variantes: Record<Variante, string> = {
-  primario: 'bg-marca text-white shadow-sm hover:bg-marca-hondo',
-  secundario: 'bg-superficie text-tinta border border-borde-fuerte hover:bg-papel-hondo',
-  peligro: 'bg-saldo text-white shadow-sm hover:brightness-95',
+  primario:
+    'text-white bg-gradient-to-b from-[#3b82f6] to-marca shadow-boton ring-1 ring-marca-hondo hover:from-marca hover:to-marca-hondo',
+  secundario:
+    'bg-superficie text-tinta ring-1 ring-borde-fuerte shadow-suave hover:bg-papel hover:ring-tinta-tenue/40',
+  peligro:
+    'text-white bg-gradient-to-b from-[#f43f5e] to-saldo shadow-boton ring-1 ring-[#be123c] hover:brightness-95',
   fantasma: 'text-tinta-suave hover:bg-papel-hondo hover:text-tinta',
 };
 
 const tamanos: Record<Tamano, string> = {
-  md: 'h-11 px-4 text-sm',
-  lg: 'h-12 px-6 text-base',
+  sm: 'h-8 px-3 text-sm gap-1.5',
+  md: 'h-10 px-4 text-sm gap-2',
+  lg: 'h-11 px-5 text-[15px] gap-2',
 };
 
 export function Boton({
@@ -27,7 +31,8 @@ export function Boton({
     <button
       type={type}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition',
+        'inline-flex items-center justify-center rounded-lg font-semibold whitespace-nowrap transition',
+        'focus-visible:ring-marca/25 focus-visible:ring-4 focus-visible:outline-none',
         'active:translate-y-px disabled:pointer-events-none disabled:opacity-50',
         variantes[variante],
         tamanos[tamano],

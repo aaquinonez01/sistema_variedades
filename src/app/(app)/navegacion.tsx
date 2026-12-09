@@ -61,8 +61,8 @@ export function Navegacion({ secciones }: { secciones: ClaveNavegacion[] }) {
         const clase = clsx(
           'relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
           activo
-            ? 'bg-white/[0.09] text-white before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-[#c9a7ef] lg:before:-left-4'
-            : 'text-white/65 hover:bg-white/[0.05] hover:text-white',
+            ? 'bg-white/[0.12] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-white lg:before:-left-4'
+            : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
           item.pronto && 'cursor-not-allowed opacity-45 hover:bg-transparent hover:text-white/65',
         );
         return item.pronto ? (
