@@ -1,0 +1,82 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { limpiarBase, prismaPrueba as db } from '@/test/db';
+import { buscarRegistros } from './buscar';
+import { crearRegistro } from './crear-registro';
+import { esquemaNuevoRegistro } from './esquemas';
+
+function sticker(extra: Record<string, unknown>) {
+  return esquemaNuevoRegistro.parse({
+    ticketAlquiler: 'A045',
+    tipoGarantia: 'CEDULA',
+    numeroDocumento: '0912345678',
+    nombreCliente: 'José Pérez',
+    celular: '0994166458',
+    descripcionAlquiler: 'Traje de galleta',
+    numeroPrendas: '3',
+    valorTotal: '20',
+    valorRecibido: '10',
+    fechaAlquiler: '2026-12-08',
+    esApartado: false,
+    ...extra,
+  });
+}
+
+beforeEach(async () => {
+  await limpiarBase();
+  await db.user.create({
+    data: { id: 'u1', name: 'Ana', email: 'a@usuarios.local', role: 'ALQUILER' },
+  });
+});
+afterAll(() => db.$disconnect());
+
+describe('buscarRegistros', () => {
+  it('encuentra por nombre sin importar tildes ni mayúsculas', async () => {
+    await crearRegistro(sticker({}), 'u1', db);
+    const r = await buscarRegistros('jose', {}, db);
+    expect(r.map((x) => x.nombreCliente)).toEqual(['José Pérez']);
+    expect(await buscarRegistros('PÉREZ', {}, db)).toHaveLength(1);
+  });
+
+  it('por ticket muestra primero el documento guardado', async () => {
+    const viejo = await crearRegistro(sticker({ fechaAlquiler: '2026-06-01' }), 'u1', db);
+    await db.registro.update({ where: { id: viejo.id }, data: { estadoDocumento: 'RETIRADO' } });
+    await crearRegistro(sticker({ nombreCliente: 'Ana Ruiz' }), 'u1', db);
+    const r = await buscarRegistros('a45', {}, db);
+    expect(r.map((x) => [x.nombreCliente, x.estadoDocumento])).toEqual([
+      ['Ana Ruiz', 'GUARDADO'],
+      ['José Pérez', 'RETIRADO'],
+    ]);
+  });
+
+  it('encuentra por ticket de retiro', async () => {
+    const reg = await crearRegistro(sticker({}), 'u1', db);
+    await db.registro.update({ where: { id: reg.id }, data: { ticketRetiro: 'R007' } });
+    expect((await buscarRegistros('r7', {}, db))[0]?.id).toBe(reg.id);
+  });
+
+  it('encuentra por número de documento', async () => {
+    await crearRegistro(sticker({}), 'u1', db);
+    expect(await buscarRegistros('0912345678', {}, db)).toHaveLength(1);
+    expect(await buscarRegistros('0999999999', {}, db)).toHaveLength(0);
+  });
+
+  it('no muestra registros eliminados', async () => {
+    const reg = await crearRegistro(sticker({}), 'u1', db);
+    await db.registro.update({ where: { id: reg.id }, data: { deletedAt: new Date() } });
+    expect(await buscarRegistros('jose', {}, db)).toHaveLength(0);
+  });
+
+  it('filtra por fecha de alquiler', async () => {
+    const viejo = await crearRegistro(sticker({ fechaAlquiler: '2026-06-01' }), 'u1', db);
+    await db.registro.update({ where: { id: viejo.id }, data: { estadoDocumento: 'RETIRADO' } });
+    await crearRegistro(sticker({}), 'u1', db);
+    const r = await buscarRegistros('A045', { fecha: '2026-06-01' }, db);
+    expect(r.map((x) => x.id)).toEqual([viejo.id]);
+  });
+
+  it('devuelve saldo y grupo de 50', async () => {
+    await crearRegistro(sticker({}), 'u1', db);
+    const [r] = await buscarRegistros('A045', {}, db);
+    expect(r).toMatchObject({ saldo: 10, grupo: { desde: 1, hasta: 50 } });
+  });
+});

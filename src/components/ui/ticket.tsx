@@ -31,10 +31,10 @@ export function Ticket({
         className,
       )}
     >
-      <div className={clsx('flex w-32 shrink-0 flex-col justify-center px-5 py-4', colorTalon)}>
+      <div className={clsx('flex w-36 shrink-0 flex-col justify-center px-5 py-4', colorTalon)}>
         <span className="font-mono text-2xl leading-none font-bold tracking-tight">{numero}</span>
         {subtitulo ? (
-          <span className="mt-1.5 text-[11px] font-semibold tracking-wider uppercase opacity-80">
+          <span className="mt-1.5 text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase opacity-80">
             {subtitulo}
           </span>
         ) : null}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { entrarComo } from './ayudas';
+import { borrarRegistros } from './datos';
 
 /** Llena un sticker usando solo el teclado, en el orden del formulario. */
 async function llenarSticker(
@@ -20,6 +21,10 @@ async function llenarSticker(
   await page.keyboard.press('Tab');
   await page.keyboard.type(datos.recibido);
 }
+
+// Las pruebas comparten la secuencia de tickets (A001, A002…): base vacía y en orden.
+test.describe.configure({ mode: 'serial' });
+test.beforeAll(() => borrarRegistros());
 
 test.describe('Cargar stickers', () => {
   test('guarda un sticker solo con el teclado y deja listo el siguiente', async ({ page }) => {
