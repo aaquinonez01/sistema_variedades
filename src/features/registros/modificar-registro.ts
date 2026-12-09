@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@/generated/prisma/client';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db';
+import { calcularSaldo } from '@/lib/dominio/montos';
 import { aFechaSql } from '@/lib/fecha';
 import { registrarBitacora } from './bitacora';
 import { ErrorDeNegocio } from './errores';
@@ -51,33 +52,65 @@ export async function registroComoEntrada(
 }
 
 /**
+ * Valores actuales tal cual están guardados, sin validar: un registro antiguo o importado
+ * puede no cumplir las reglas de hoy y aun así tiene que poder corregirse.
+ */
+function comoSalida(e: NuevoRegistroEntrada): Record<(typeof CAMPOS)[number], unknown> {
+  const vacioANulo = (v: unknown) => (v === '' || v === undefined ? null : v);
+  return Object.fromEntries(CAMPOS.map((c) => [c, vacioANulo(e[c])])) as Record<
+    (typeof CAMPOS)[number],
+    unknown
+  >;
+}
+
+const MENSAJE_CONFLICTO =
+  'Otra persona cambió este registro mientras lo editabas. Recarga para ver lo último.';
+
+/**
  * Corrige o actualiza datos (nunca el identificador ni el estado del documento).
- * Valida el registro completo con las mismas reglas que al crearlo.
+ * - Valida el resultado con las mismas reglas que al crear.
+ * - Con `versionLeida` (updatedAt que vio el usuario) no pisa cambios de otra persona.
  */
 export async function modificarRegistro(
   id: number,
   cambios: Partial<NuevoRegistroEntrada>,
   usuarioId: string,
   db: PrismaClient = prisma,
+  opciones: { versionLeida?: Date } = {},
 ) {
+  const fila = await db.registro.findFirst({
+    where: { id, deletedAt: null },
+    select: { updatedAt: true, estadoDocumento: true },
+  });
   const actual = await registroComoEntrada(id, db);
-  if (!actual) throw new ErrorDeNegocio('El registro no existe');
-  const antes = esquemaNuevoRegistro.parse(actual);
+  if (!fila || !actual) throw new ErrorDeNegocio('El registro no existe');
+  if (opciones.versionLeida && fila.updatedAt.getTime() !== opciones.versionLeida.getTime()) {
+    throw new ErrorDeNegocio(MENSAJE_CONFLICTO);
+  }
+  const antes = comoSalida(actual);
   const resultado = esquemaNuevoRegistro.safeParse({ ...actual, ...cambios });
   if (!resultado.success) {
     throw new ErrorDeNegocio(resultado.error.issues[0]?.message ?? 'Datos inválidos');
   }
   const despues = resultado.data;
+  if (
+    fila.estadoDocumento === 'RETIRADO' &&
+    calcularSaldo(despues.valorTotal, despues.valorRecibido) > 0
+  ) {
+    throw new ErrorDeNegocio('Un documento ya entregado no puede quedar con saldo pendiente');
+  }
 
   const cambiados = CAMPOS.filter((c) => (antes[c] ?? null) !== (despues[c] ?? null));
   if (cambiados.length === 0) return { cambiados: [] as string[] };
 
-  const elegir = (d: NuevoRegistro) => Object.fromEntries(cambiados.map((c) => [c, d[c] ?? null]));
+  const elegir = (d: Partial<Record<(typeof CAMPOS)[number], unknown>>) =>
+    Object.fromEntries(cambiados.map((c) => [c, d[c] ?? null]));
 
   try {
     await db.$transaction(async (tx) => {
-      await tx.registro.update({
-        where: { id },
+      // Condicionado a la versión leída: si alguien cobró o cambió algo entre medio, no se pisa.
+      const { count } = await tx.registro.updateMany({
+        where: { id, updatedAt: fila.updatedAt },
         data: {
           ...despues,
           numeroDocumento: despues.numeroDocumento ?? null,
@@ -90,6 +123,7 @@ export async function modificarRegistro(
           updatedById: usuarioId,
         },
       });
+      if (count === 0) throw new ErrorDeNegocio(MENSAJE_CONFLICTO);
       await registrarBitacora(tx, {
         registroId: id,
         usuarioId,

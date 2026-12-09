@@ -18,7 +18,7 @@ async function Contenido({ params }: { params: PageProps<'/registros/[id]/modifi
     registroComoEntrada(id),
     prisma.registro.findFirst({
       where: { id, deletedAt: null },
-      select: { createdById: true, createdAt: true, ticketAlquiler: true },
+      select: { createdById: true, createdAt: true, ticketAlquiler: true, updatedAt: true },
     }),
   ]);
   if (!valores || !registro) notFound();
@@ -41,7 +41,13 @@ async function Contenido({ params }: { params: PageProps<'/registros/[id]/modifi
         <h1 className="text-3xl font-bold">Modificar {registro.ticketAlquiler}</h1>
         <p className="text-tinta-suave">Cada cambio queda en el historial con tu nombre.</p>
       </div>
-      <FormularioSticker modo="modificar" registroId={id} valores={valores} hoy={hoyEnEcuador()} />
+      <FormularioSticker
+        modo="modificar"
+        registroId={id}
+        valores={valores}
+        version={registro.updatedAt.toISOString()}
+        hoy={hoyEnEcuador()}
+      />
     </div>
   );
 }

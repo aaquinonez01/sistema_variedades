@@ -1,6 +1,7 @@
 'use server';
 
 import { ErrorDeNegocio } from '@/features/registros/errores';
+import { validarObjeto, validarTexto } from '@/features/registros/validar-argumentos';
 import { NoAutorizado, requerirPermiso } from '@/lib/guardias';
 import { esRol } from '@/lib/permisos';
 import { crearUsuario } from './crear-usuario';
@@ -32,22 +33,30 @@ export async function accionCrearUsuario(datos: {
 }): Promise<Resultado> {
   return intentar(async () => {
     await requerirPermiso('gestionarUsuarios');
-    if (!datos.nombre.trim()) throw new ErrorDeNegocio('Escribe el nombre de la persona');
-    if (!esRol(datos.rol)) throw new ErrorDeNegocio('Elige un rol');
-    await crearUsuario({ ...datos, rol: datos.rol });
+    const d = validarObjeto(datos);
+    const nombre = validarTexto(d.nombre);
+    const rol = validarTexto(d.rol);
+    if (!nombre.trim()) throw new ErrorDeNegocio('Escribe el nombre de la persona');
+    if (!esRol(rol)) throw new ErrorDeNegocio('Elige un rol');
+    await crearUsuario({
+      nombre,
+      usuario: validarTexto(d.usuario),
+      clave: validarTexto(d.clave),
+      rol,
+    });
   });
 }
 
 export async function accionDesactivarUsuario(id: string): Promise<Resultado> {
   return intentar(async () => {
     const { usuarioId } = await requerirPermiso('gestionarUsuarios');
-    await desactivarUsuario(id, usuarioId);
+    await desactivarUsuario(validarTexto(id), usuarioId);
   });
 }
 
 export async function accionReactivarUsuario(id: string): Promise<Resultado> {
   return intentar(async () => {
     await requerirPermiso('gestionarUsuarios');
-    await reactivarUsuario(id);
+    await reactivarUsuario(validarTexto(id));
   });
 }

@@ -9,6 +9,7 @@ import { crearRegistro } from './crear-registro';
 import { marcarRetirado } from './marcar-retirado';
 import { modificarRegistro } from './modificar-registro';
 import { puedeModificar } from './puede-modificar';
+import { validarId, validarObjeto, validarTexto } from './validar-argumentos';
 import { ErrorDeNegocio } from './errores';
 import { esquemaNuevoRegistro, type NuevoRegistroEntrada } from './esquemas';
 
@@ -30,7 +31,7 @@ export async function accionCrearRegistro(
 ): Promise<ResultadoAccion<{ id: number; ticket: string; siguiente: string }>> {
   try {
     const { usuarioId } = await requerirPermiso('crearRegistro');
-    const datos = esquemaNuevoRegistro.safeParse(entrada);
+    const datos = esquemaNuevoRegistro.safeParse(validarObjeto(entrada));
     if (!datos.success) {
       return {
         ok: false,
@@ -66,12 +67,13 @@ async function comoResultado<T extends object>(fn: () => Promise<T>): Promise<Re
   }
 }
 
-export async function accionCobrar(id: number, montoEscrito: string) {
+export async function accionCobrar(idRecibido: number, montoRecibido: string) {
   return comoResultado(async () => {
     const { usuarioId } = await requerirPermiso('cobrarSaldo');
+    const id = validarId(idRecibido);
     let monto: number;
     try {
-      monto = parseMonto(montoEscrito);
+      monto = parseMonto(validarTexto(montoRecibido));
     } catch {
       throw new ErrorDeNegocio('Escribe un monto válido, por ejemplo 10 o 10,50');
     }
@@ -79,16 +81,28 @@ export async function accionCobrar(id: number, montoEscrito: string) {
   });
 }
 
-export async function accionMarcarRetirado(id: number) {
+export async function accionMarcarRetirado(idRecibido: number) {
   return comoResultado(async () => {
     const { usuarioId } = await requerirPermiso('marcarRetirado');
-    return marcarRetirado(id, usuarioId);
+    return marcarRetirado(validarId(idRecibido), usuarioId);
   });
 }
 
-export async function accionModificar(id: number, entrada: NuevoRegistroEntrada) {
+/**
+ * @param cambios solo los campos que el usuario tocó
+ * @param versionLeida updatedAt (ISO) del registro cuando se abrió el formulario
+ */
+export async function accionModificar(
+  idRecibido: number,
+  cambios: Partial<NuevoRegistroEntrada>,
+  versionLeida: string,
+) {
   return comoResultado(async () => {
     const usuario = await requerirPermiso('buscar');
+    const id = validarId(idRecibido);
+    const datos = validarObjeto(cambios) as Partial<NuevoRegistroEntrada>;
+    const version = new Date(validarTexto(versionLeida));
+    if (Number.isNaN(version.getTime())) throw new ErrorDeNegocio('Datos inválidos');
     const registro = await prisma.registro.findFirst({
       where: { id, deletedAt: null },
       select: { createdById: true, createdAt: true },
@@ -97,6 +111,6 @@ export async function accionModificar(id: number, entrada: NuevoRegistroEntrada)
     if (!puedeModificar({ id: usuario.usuarioId, rol: usuario.rol }, registro)) {
       throw new NoAutorizado('No tienes permiso para modificar este registro');
     }
-    return modificarRegistro(id, entrada, usuario.usuarioId);
+    return modificarRegistro(id, datos, usuario.usuarioId, undefined, { versionLeida: version });
   });
 }

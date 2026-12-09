@@ -135,6 +135,29 @@ describe('modificarRegistro', () => {
     );
   });
 
+  it('no deshace un cobro hecho por otra persona mientras se editaba (I-1)', async () => {
+    const leido = (await db.registro.findUniqueOrThrow({ where: { id } })).updatedAt;
+    await cobrarSaldo(id, 10, 'luis', db); // otra persona cobra mientras A edita
+    await expect(
+      modificarRegistro(id, { celular: '0991111111' }, 'ana', db, { versionLeida: leido }),
+    ).rejects.toThrow('Otra persona cambió este registro mientras lo editabas');
+    expect(Number((await db.registro.findUniqueOrThrow({ where: { id } })).valorRecibido)).toBe(20);
+  });
+
+  it('un documento ya entregado no puede quedar con saldo pendiente (I-1)', async () => {
+    await cobrarSaldo(id, 10, 'luis', db);
+    await marcarRetirado(id, 'luis', db);
+    await expect(modificarRegistro(id, { valorRecibido: 5 }, 'luis', db)).rejects.toThrow(
+      'Un documento ya entregado no puede quedar con saldo pendiente',
+    );
+  });
+
+  it('permite corregir un registro guardado con datos que hoy no pasarían la validación (I-3)', async () => {
+    await db.registro.update({ where: { id }, data: { celular: '099-416-6458' } });
+    await modificarRegistro(id, { celular: '0994166458' }, 'luis', db);
+    expect((await db.registro.findUniqueOrThrow({ where: { id } })).celular).toBe('0994166458');
+  });
+
   it('sin cambios reales no deja bitácora', async () => {
     await modificarRegistro(id, { nombreCliente: 'Jean Vivanco' }, 'luis', db);
     expect(await db.bitacora.count({ where: { registroId: id, accion: 'MODIFICAR' } })).toBe(0);

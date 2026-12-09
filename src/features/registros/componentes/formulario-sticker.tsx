@@ -52,7 +52,13 @@ function montoSeguro(valor: unknown): number | null {
 
 type Props =
   | { modo?: 'crear'; ticketSugerido: string; hoy: string }
-  | { modo: 'modificar'; registroId: number; valores: NuevoRegistroEntrada; hoy: string };
+  | {
+      modo: 'modificar';
+      registroId: number;
+      valores: NuevoRegistroEntrada;
+      version: string;
+      hoy: string;
+    };
 
 /** Formulario del sticker: carga rápida de uno nuevo o corrección de uno existente. */
 export function FormularioSticker(props: Props) {
@@ -68,6 +74,8 @@ export function FormularioSticker(props: Props) {
   const { register, handleSubmit, reset, setError, setFocus, watch, getValues, formState } =
     formulario;
   const e = formState.errors;
+  // Leído al renderizar para que React Hook Form lleve la cuenta de los campos tocados.
+  const camposTocados = formState.dirtyFields;
 
   const total = montoSeguro(watch('valorTotal'));
   const recibido = montoSeguro(watch('valorRecibido')) ?? 0;
@@ -84,7 +92,12 @@ export function FormularioSticker(props: Props) {
     setAviso(null);
     iniciar(async () => {
       if (props.modo === 'modificar') {
-        const r = await accionModificar(props.registroId, getValues());
+        // Solo lo que el usuario tocó: así no se pisan cobros u otros cambios de otra persona.
+        const todos = getValues();
+        const cambios = Object.fromEntries(
+          Object.keys(camposTocados).map((c) => [c, todos[c as keyof NuevoRegistroEntrada]]),
+        );
+        const r = await accionModificar(props.registroId, cambios, props.version);
         if (!r.ok) {
           setAviso({ tipo: 'error', texto: r.error });
           return;
