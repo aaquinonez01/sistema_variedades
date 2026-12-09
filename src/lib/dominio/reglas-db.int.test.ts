@@ -15,7 +15,17 @@ const base = {
   createdById: 'usuario-prueba',
 };
 
-beforeEach(limpiarBase);
+beforeEach(async () => {
+  await limpiarBase();
+  await db.user.create({
+    data: {
+      id: 'usuario-prueba',
+      name: 'Prueba',
+      email: 'prueba@usuarios.local',
+      role: 'ALQUILER',
+    },
+  });
+});
 afterAll(() => db.$disconnect());
 
 describe('ticket único mientras el documento está guardado', () => {

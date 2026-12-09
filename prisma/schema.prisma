@@ -64,7 +64,10 @@ model Registro {
   deletedAt               DateTime?
   deletedById             String?
 
-  bitacora Bitacora[]
+  createdBy User       @relation("RegistroCreadoPor", fields: [createdById], references: [id])
+  updatedBy User?      @relation("RegistroModificadoPor", fields: [updatedById], references: [id])
+  deletedBy User?      @relation("RegistroEliminadoPor", fields: [deletedById], references: [id])
+  bitacora  Bitacora[]
 
   @@index([ticketAlquiler])
   @@index([ticketRetiro])
@@ -82,6 +85,84 @@ model Bitacora {
   fecha      DateTime @default(now())
 
   registro Registro @relation(fields: [registroId], references: [id])
+  usuario  User     @relation(fields: [usuarioId], references: [id])
 
   @@index([registroId])
+}
+
+// ---- Autenticación (generado con @better-auth/cli y ajustado) ----
+model User {
+  id              String    @id
+  name            String
+  email           String
+  emailVerified   Boolean   @default(false)
+  image           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  username        String?
+  displayUsername String?
+  role            String?
+  banned          Boolean?  @default(false)
+  banReason       String?
+  banExpires      DateTime?
+  sessions        Session[]
+  accounts        Account[]
+
+  registrosCreados     Registro[] @relation("RegistroCreadoPor")
+  registrosModificados Registro[] @relation("RegistroModificadoPor")
+  registrosEliminados  Registro[] @relation("RegistroEliminadoPor")
+  bitacora             Bitacora[]
+
+  @@unique([email])
+  @@unique([username])
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  impersonatedBy String?
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }
