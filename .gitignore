@@ -21,3 +21,4 @@ Thumbs.db
 .superpowers/
 
 /src/generated/prisma
+.next-e2e/

@@ -16,7 +16,8 @@
     "db:down": "docker compose -f compose.dev.yml down",
     "test:int": "vitest run -c vitest.integration.config.ts",
     "db:migrate": "prisma migrate dev && prisma generate",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",

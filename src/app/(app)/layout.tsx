@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { usuarioActualORedirigir } from '@/lib/sesion';
 import { nombreDeRol } from '@/lib/permisos';
+import { AtajosGlobales } from './atajos-globales';
 import { BotonSalir } from './boton-salir';
 
 async function UsuarioEnBarra() {
@@ -23,6 +24,7 @@ async function UsuarioEnBarra() {
 export default function LayoutApp({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
+      <AtajosGlobales />
       <header className="border-borde bg-superficie/80 sticky top-0 z-10 border-b backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2.5">
