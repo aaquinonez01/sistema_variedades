@@ -18,7 +18,8 @@ export const auth = betterAuth({
     updateAge: 60 * 60,
   },
   plugins: [
-    username({ minUsernameLength: 3, maxUsernameLength: 30 }),
+    // Nadie cambia su propio usuario: la auditoría y el soporte se apoyan en él.
+    username({ minUsernameLength: 3, maxUsernameLength: 30, immutableUsername: true }),
     admin({ ac, roles: rolesAuth, defaultRole: 'ALQUILER', adminRoles: ['ADMIN'] }),
     nextCookies(),
   ],

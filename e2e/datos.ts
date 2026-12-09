@@ -66,3 +66,7 @@ export function sembrarRegistro(datos: Partial<Registro> = {}): Promise<number> 
 export function borrarRegistros() {
   return conCliente((c) => c.query('TRUNCATE "Bitacora", "Registro" RESTART IDENTITY CASCADE'));
 }
+
+export function borrarUsuario(usuario: string) {
+  return conCliente((c) => c.query('DELETE FROM "user" WHERE username = $1', [usuario]));
+}

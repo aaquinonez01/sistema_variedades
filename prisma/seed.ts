@@ -8,7 +8,9 @@ async function main() {
   const clave = process.env.ADMIN_CLAVE;
   if (!usuario || !clave) throw new Error('Definir ADMIN_USUARIO y ADMIN_CLAVE en .env');
 
-  const existe = await prisma.user.findUnique({ where: { username: usuario.toLowerCase() } });
+  const existe = await prisma.user.findUnique({
+    where: { username: usuario.trim().toLowerCase() },
+  });
   if (existe) {
     console.log(`El administrador "${usuario}" ya existe.`);
     return;
