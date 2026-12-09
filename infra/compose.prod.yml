@@ -1,0 +1,84 @@
+# Servidor de producción y pruebas (un solo VPS).
+#   https://{DOMINIO}           → app-prod (imagen :latest, base garantias_prod)
+#   https://pruebas.{DOMINIO}   → app-dev  (imagen :develop, base garantias_dev)
+name: registro-garantias
+
+x-app: &app
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-datos:/data
+      - caddy-config:/config
+    depends_on: [app-prod, app-dev]
+
+  app-prod:
+    <<: *app
+    image: ${IMAGEN}:latest
+    environment:
+      DATABASE_URL: postgresql://garantias:${POSTGRES_PASSWORD}@db:5432/garantias_prod
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET_PROD}
+      BETTER_AUTH_URL: https://${DOMINIO}
+
+  app-dev:
+    <<: *app
+    image: ${IMAGEN}:develop
+    environment:
+      DATABASE_URL: postgresql://garantias:${POSTGRES_PASSWORD}@db:5432/garantias_dev
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET_DEV}
+      BETTER_AUTH_URL: https://pruebas.${DOMINIO}
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: garantias
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: garantias_prod
+    volumes:
+      - db-datos:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U garantias -d garantias_prod']
+      interval: 10s
+      retries: 10
+    # Sin puertos publicados: solo accesible dentro de la red de Docker.
+
+  respaldo:
+    build: ./respaldo
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: garantias
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: garantias_prod
+      RETENCION_DIAS: ${RETENCION_DIAS:-30}
+      RCLONE_DESTINO: ${RCLONE_DESTINO:-}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_R2_ENDPOINT: ${R2_ENDPOINT:-}
+    volumes:
+      - respaldos:/respaldos
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  caddy-datos:
+  caddy-config:
+  db-datos:
+  respaldos:
