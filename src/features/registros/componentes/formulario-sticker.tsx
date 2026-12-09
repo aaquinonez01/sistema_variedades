@@ -11,7 +11,8 @@ import { Casilla } from '@/components/ui/casilla';
 import { formatearMonto } from '@/components/ui/monto';
 import { Selector } from '@/components/ui/selector';
 import { calcularSaldo, parseMonto } from '@/lib/dominio/montos';
-import { accionCrearRegistro } from '../acciones';
+import Link from 'next/link';
+import { accionCrearRegistro, accionModificar } from '../acciones';
 import {
   esquemaNuevoRegistro,
   nombreDeGarantia,
@@ -49,19 +50,20 @@ function montoSeguro(valor: unknown): number | null {
   }
 }
 
-export function FormularioSticker({
-  ticketSugerido,
-  hoy,
-}: {
-  ticketSugerido: string;
-  hoy: string;
-}) {
+type Props =
+  | { modo?: 'crear'; ticketSugerido: string; hoy: string }
+  | { modo: 'modificar'; registroId: number; valores: NuevoRegistroEntrada; hoy: string };
+
+/** Formulario del sticker: carga rápida de uno nuevo o corrección de uno existente. */
+export function FormularioSticker(props: Props) {
+  const { hoy } = props;
+  const modificando = props.modo === 'modificar';
   const router = useRouter();
   const [guardando, iniciar] = useTransition();
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const formulario = useForm<NuevoRegistroEntrada, unknown, NuevoRegistro>({
     resolver: zodResolver(esquemaNuevoRegistro),
-    defaultValues: valoresIniciales(ticketSugerido, hoy),
+    defaultValues: modificando ? props.valores : valoresIniciales(props.ticketSugerido, hoy),
   });
   const { register, handleSubmit, reset, setError, setFocus, watch, getValues, formState } =
     formulario;
@@ -81,6 +83,16 @@ export function FormularioSticker({
   const guardar = handleSubmit(() => {
     setAviso(null);
     iniciar(async () => {
+      if (props.modo === 'modificar') {
+        const r = await accionModificar(props.registroId, getValues());
+        if (!r.ok) {
+          setAviso({ tipo: 'error', texto: r.error });
+          return;
+        }
+        router.push(`/registros/${props.registroId}`);
+        router.refresh();
+        return;
+      }
       const r = await accionCrearRegistro(getValues());
       if (!r.ok) {
         for (const [campo, mensaje] of Object.entries(r.campos ?? {})) {
@@ -102,7 +114,7 @@ export function FormularioSticker({
         <div className="md:col-span-2">
           <Campo
             etiqueta="Ticket"
-            autoFocus
+            autoFocus={!modificando}
             className="font-mono text-lg font-semibold tracking-wide uppercase"
             error={e.ticketAlquiler?.message}
             {...register('ticketAlquiler')}
@@ -238,11 +250,21 @@ export function FormularioSticker({
 
       <div className="border-borde flex flex-wrap items-center gap-3 border-t px-6 py-4">
         <Boton type="submit" tamano="lg" disabled={guardando}>
-          {guardando ? 'Guardando…' : 'Guardar'} <Atajo tecla="Enter" />
+          {guardando ? 'Guardando…' : modificando ? 'Guardar cambios' : 'Guardar'}{' '}
+          <Atajo tecla="Enter" />
         </Boton>
-        <Boton variante="secundario" tamano="lg" onClick={() => limpiar()}>
-          Limpiar
-        </Boton>
+        {props.modo === 'modificar' ? (
+          <Link
+            href={`/registros/${props.registroId}`}
+            className="text-tinta-suave hover:text-tinta px-3 text-sm font-semibold"
+          >
+            Cancelar
+          </Link>
+        ) : (
+          <Boton variante="secundario" tamano="lg" onClick={() => limpiar()}>
+            Limpiar
+          </Boton>
+        )}
         <div className="ml-auto min-h-6" aria-live="polite">
           {aviso?.tipo === 'ok' ? (
             <p role="status" className="text-retirado flex items-center gap-2 font-semibold">

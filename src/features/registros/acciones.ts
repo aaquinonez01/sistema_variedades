@@ -1,8 +1,14 @@
 'use server';
 
-import { NoAutorizado, requerirPermiso } from '@/lib/guardias';
+import { prisma } from '@/lib/db';
+import { parseMonto } from '@/lib/dominio/montos';
 import { siguienteTicket } from '@/lib/dominio/ticket';
+import { NoAutorizado, requerirPermiso } from '@/lib/guardias';
+import { cobrarSaldo } from './cobrar-saldo';
 import { crearRegistro } from './crear-registro';
+import { marcarRetirado } from './marcar-retirado';
+import { modificarRegistro } from './modificar-registro';
+import { puedeModificar } from './puede-modificar';
 import { ErrorDeNegocio } from './errores';
 import { esquemaNuevoRegistro, type NuevoRegistroEntrada } from './esquemas';
 
@@ -46,4 +52,51 @@ export async function accionCrearRegistro(
     if (error instanceof NoAutorizado) return { ok: false, error: error.message };
     throw error;
   }
+}
+
+/** Convierte errores esperados en un resultado para la pantalla; los demás siguen su curso. */
+async function comoResultado<T extends object>(fn: () => Promise<T>): Promise<ResultadoAccion<T>> {
+  try {
+    return { ok: true, ...(await fn()) };
+  } catch (error) {
+    if (error instanceof ErrorDeNegocio || error instanceof NoAutorizado) {
+      return { ok: false, error: error.message };
+    }
+    throw error;
+  }
+}
+
+export async function accionCobrar(id: number, montoEscrito: string) {
+  return comoResultado(async () => {
+    const { usuarioId } = await requerirPermiso('cobrarSaldo');
+    let monto: number;
+    try {
+      monto = parseMonto(montoEscrito);
+    } catch {
+      throw new ErrorDeNegocio('Escribe un monto válido, por ejemplo 10 o 10,50');
+    }
+    return cobrarSaldo(id, monto, usuarioId);
+  });
+}
+
+export async function accionMarcarRetirado(id: number) {
+  return comoResultado(async () => {
+    const { usuarioId } = await requerirPermiso('marcarRetirado');
+    return marcarRetirado(id, usuarioId);
+  });
+}
+
+export async function accionModificar(id: number, entrada: NuevoRegistroEntrada) {
+  return comoResultado(async () => {
+    const usuario = await requerirPermiso('buscar');
+    const registro = await prisma.registro.findFirst({
+      where: { id, deletedAt: null },
+      select: { createdById: true, createdAt: true },
+    });
+    if (!registro) throw new ErrorDeNegocio('El registro no existe');
+    if (!puedeModificar({ id: usuario.usuarioId, rol: usuario.rol }, registro)) {
+      throw new NoAutorizado('No tienes permiso para modificar este registro');
+    }
+    return modificarRegistro(id, entrada, usuario.usuarioId);
+  });
 }
