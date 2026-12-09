@@ -3,6 +3,12 @@ import { auth, correoInterno } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import type { Rol } from '@/lib/permisos';
 
+// Mismas reglas que aplica el plugin username de Better Auth al iniciar sesión:
+// si no coinciden, se crearía un usuario que nunca podría entrar.
+const USUARIO_VALIDO = /^[a-zA-Z0-9_.]{3,30}$/;
+const CLAVE_MIN = 8;
+const CLAVE_MAX = 128;
+
 export type NuevoUsuario = { usuario: string; nombre: string; clave: string; rol: Rol };
 
 /**
@@ -11,7 +17,14 @@ export type NuevoUsuario = { usuario: string; nombre: string; clave: string; rol
  */
 export async function crearUsuario({ usuario, nombre, clave, rol }: NuevoUsuario) {
   const username = usuario.trim().toLowerCase();
-  if (clave.length < 8) throw new Error('La clave debe tener al menos 8 caracteres');
+  if (!USUARIO_VALIDO.test(username)) {
+    throw new Error(
+      'El usuario debe tener de 3 a 30 caracteres: letras sin tilde, números, punto o guion bajo',
+    );
+  }
+  if (clave.length < CLAVE_MIN || clave.length > CLAVE_MAX) {
+    throw new Error(`La clave debe tener entre ${CLAVE_MIN} y ${CLAVE_MAX} caracteres`);
+  }
   if (await prisma.user.findUnique({ where: { username } })) {
     throw new Error('Ese nombre de usuario ya existe');
   }

@@ -60,6 +60,19 @@ describe('ticket único mientras el documento está guardado', () => {
   });
 });
 
+describe('formato de ticket', () => {
+  it('rechaza un ticket sin normalizar', async () => {
+    await expect(
+      db.registro.create({ data: { ...base, ticketAlquiler: ' a001' } }),
+    ).rejects.toThrow();
+    await expect(db.registro.create({ data: { ...base, ticketAlquiler: 'A1' } })).rejects.toThrow();
+  });
+
+  it('rechaza un ticket de retiro con formato inválido', async () => {
+    await expect(db.registro.create({ data: { ...base, ticketRetiro: 'A001' } })).rejects.toThrow();
+  });
+});
+
 describe('montos válidos', () => {
   it('rechaza valorRecibido mayor que valorTotal', async () => {
     await expect(db.registro.create({ data: { ...base, valorRecibido: 30 } })).rejects.toThrow();

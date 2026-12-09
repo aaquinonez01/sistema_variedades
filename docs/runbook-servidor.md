@@ -48,7 +48,9 @@ mkdir -p ~/registro-garantias && cd ~/registro-garantias
 # Copiar desde tu equipo el contenido de infra/ (compose.prod.yml, Caddyfile, initdb/, respaldo/):
 #   scp -r infra/* deploy@IP:~/registro-garantias/
 mv compose.prod.yml compose.yml
-cp .env.example .env && nano .env      # completar todos los valores (secretos con: openssl rand -base64 32)
+cp .env.example .env && nano .env      # completar todos los valores
+# Claves de base: openssl rand -hex 32  (no base64: rompe la URL de conexión)
+# Secretos de Better Auth: openssl rand -base64 32
 
 # Si el repositorio en GitHub es privado, iniciar sesión en GHCR con un token de solo lectura de paquetes:
 echo TOKEN | docker login ghcr.io -u USUARIO --password-stdin
@@ -70,7 +72,7 @@ docker run --rm --network registro-garantias_default -v "$PWD:/app" -w /app \
   node:24-alpine sh -c "npm ci && npx prisma db seed"
 ```
 
-Repetir con `garantias_dev` y `BETTER_AUTH_SECRET_DEV` para el entorno de pruebas.
+Repetir para pruebas con `postgresql://garantias_dev:CLAVE_POSTGRES_DEV@db:5432/garantias_dev` y `BETTER_AUTH_SECRET_DEV`.
 
 ## 7. Secretos en GitHub (para el despliegue automático)
 

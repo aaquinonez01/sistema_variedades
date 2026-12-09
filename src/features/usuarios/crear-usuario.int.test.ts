@@ -49,6 +49,22 @@ describe('crearUsuario', () => {
   it('exige una clave de al menos 8 caracteres', async () => {
     await expect(
       crearUsuario({ usuario: 'corto', nombre: 'X', clave: '123', rol: 'ALQUILER' }),
-    ).rejects.toThrow('La clave debe tener al menos 8 caracteres');
+    ).rejects.toThrow('La clave debe tener entre 8 y 128 caracteres');
+  });
+
+  it('rechaza nombres de usuario que luego no podrían iniciar sesión', async () => {
+    for (const usuario of ['juan perez', 'josé', 'ab', 'x'.repeat(31)]) {
+      await expect(
+        crearUsuario({ usuario, nombre: 'X', clave: 'clave-segura-1', rol: 'ALQUILER' }),
+      ).rejects.toThrow(
+        'El usuario debe tener de 3 a 30 caracteres: letras sin tilde, números, punto o guion bajo',
+      );
+    }
+  });
+
+  it('rechaza claves de más de 128 caracteres', async () => {
+    await expect(
+      crearUsuario({ usuario: 'largo', nombre: 'X', clave: 'a'.repeat(129), rol: 'ALQUILER' }),
+    ).rejects.toThrow('La clave debe tener entre 8 y 128 caracteres');
   });
 });

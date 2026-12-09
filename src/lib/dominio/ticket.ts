@@ -3,17 +3,23 @@ export type PrefijoTicket = 'A' | 'R';
 const TAMANO_GRUPO = 50;
 const ANCHO_MINIMO = 3;
 
-/** Deja el ticket como se guarda: sin espacios y en mayúsculas (" a001 " → "A001"). */
+/**
+ * Deja el ticket como se guarda: sin espacios, en mayúsculas y con al menos 3 dígitos,
+ * para que " a1 ", "A001" y "A0001" sean el mismo ticket ("A001").
+ */
 export function normalizarTicket(valor: string): string {
-  return valor.replace(/\s+/g, '').toUpperCase();
+  const limpio = valor.replace(/\s+/g, '').toUpperCase();
+  const partes = /^([AR])(\d+)$/.exec(limpio);
+  if (!partes?.[1] || !partes[2]) return limpio;
+  return `${partes[1]}${String(Number(partes[2])).padStart(ANCHO_MINIMO, '0')}`;
 }
 
 export function esTicketAlquiler(ticket: string): boolean {
-  return /^A\d+$/.test(ticket);
+  return /^A\d{3,}$/.test(ticket);
 }
 
 export function esTicketRetiro(ticket: string): boolean {
-  return /^R\d+$/.test(ticket);
+  return /^R\d{3,}$/.test(ticket);
 }
 
 export function numeroDeTicket(ticket: string): number {

@@ -12,12 +12,24 @@ permissions:
   packages: write
 
 jobs:
+  # Nada se publica sin pasar las mismas verificaciones del CI.
+  calidad:
+    uses: ./.github/workflows/ci.yml
+
   imagen:
+    needs: calidad
     runs-on: ubuntu-latest
     outputs:
       servicio: ${{ steps.destino.outputs.servicio }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Una versión solo se publica si su commit está en main
+        if: github.ref_type == 'tag'
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "La etiqueta ${GITHUB_REF_NAME} no apunta a un commit de main"; exit 1; }
       - id: destino
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then

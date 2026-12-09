@@ -14,7 +14,17 @@ describe('normalizarTicket', () => {
   });
 
   it('quita espacios internos', () => {
-    expect(normalizarTicket('r 12')).toBe('R12');
+    expect(normalizarTicket('r 12')).toBe('R012');
+  });
+
+  it('rellena con ceros a 3 dígitos para que A1 y A001 sean el mismo ticket', () => {
+    expect(normalizarTicket('a1')).toBe('A001');
+    expect(normalizarTicket('A0001')).toBe('A001');
+    expect(normalizarTicket('A1000')).toBe('A1000');
+  });
+
+  it('deja intacto lo que no parece ticket para que la validación lo rechace', () => {
+    expect(normalizarTicket('x12')).toBe('X12');
   });
 });
 
@@ -23,6 +33,7 @@ describe('tipo de ticket', () => {
     expect(esTicketAlquiler('A001')).toBe(true);
     expect(esTicketAlquiler('R001')).toBe(false);
     expect(esTicketAlquiler('A')).toBe(false);
+    expect(esTicketAlquiler('A1')).toBe(false);
   });
 
   it('reconoce un ticket de retiro', () => {

@@ -4,9 +4,10 @@ on:
   pull_request:
   push:
     branches: [develop, main]
+  workflow_call: # lo reutiliza publicar.yml antes de construir la imagen
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
