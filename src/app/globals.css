@@ -1,26 +1,66 @@
 @import 'tailwindcss';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Sistema de diseño — Registro de Garantías
+ * Papel cálido + tinta oscura; el color solo comunica estado:
+ *   ámbar = documento guardado, verde = retirado, coral = saldo pendiente.
+ * La marca (berenjena) se reserva para acciones principales y el foco.
+ */
+@theme {
+  --font-titulo: var(--fuente-titulo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--fuente-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--fuente-mono), ui-monospace, monospace;
+
+  --color-papel: #fbf7f0;
+  --color-papel-hondo: #f3ecdf;
+  --color-superficie: #fffdf9;
+  --color-tinta: #1f1b16;
+  --color-tinta-suave: #5c5347;
+  --color-tinta-tenue: #8a8072;
+  --color-borde: #e4dccd;
+  --color-borde-fuerte: #cfc4b0;
+
+  --color-marca: #5b2a86;
+  --color-marca-hondo: #431d64;
+  --color-marca-suave: #efe6f7;
+
+  --color-guardado: #a15c07;
+  --color-guardado-suave: #fdf0d5;
+  --color-retirado: #2f7d4f;
+  --color-retirado-suave: #e1f2e7;
+  --color-saldo: #c2412d;
+  --color-saldo-suave: #fde6e1;
+
+  --radius-ticket: 14px;
+  --shadow-ticket: 0 1px 0 rgb(31 27 22 / 0.04), 0 8px 24px -12px rgb(31 27 22 / 0.25);
+  --shadow-elevado: 0 2px 4px rgb(31 27 22 / 0.06), 0 16px 40px -16px rgb(31 27 22 / 0.3);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    background-color: var(--color-papel);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-titulo);
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-marca);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-marca-suave);
+  }
 }

@@ -6,5 +6,6 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     exclude: ['src/**/*.int.test.ts', 'node_modules/**'],
+    setupFiles: ['src/test/setup-dom.ts'],
   },
 });
