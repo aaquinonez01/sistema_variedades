@@ -1,0 +1,21 @@
+# dependencias
+node_modules/
+# Next.js
+.next/
+out/
+next-env.d.ts
+# build / pruebas
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+# entorno (nunca commitear secretos)
+.env*
+!.env.example
+# sistema
+.DS_Store
+Thumbs.db
+*.log
+# espacio de trabajo de agentes
+.superpowers/
