@@ -1,0 +1,62 @@
+name: Publicar y desplegar
+
+# develop → imagen :develop → entorno de pruebas
+# etiqueta v* en main → imagen :latest y :<versión> → producción
+on:
+  push:
+    branches: [develop]
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  imagen:
+    runs-on: ubuntu-latest
+    outputs:
+      servicio: ${{ steps.destino.outputs.servicio }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: destino
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "servicio=app-prod" >> "$GITHUB_OUTPUT"
+          else
+            echo "servicio=app-dev" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=develop,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  desplegar:
+    needs: imagen
+    runs-on: ubuntu-latest
+    environment: ${{ needs.imagen.outputs.servicio == 'app-prod' && 'produccion' || 'pruebas' }}
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd ~/registro-garantias
+            docker compose pull ${{ needs.imagen.outputs.servicio }}
+            docker compose up -d ${{ needs.imagen.outputs.servicio }}
+            docker image prune -f

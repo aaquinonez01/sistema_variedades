@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: garantias
+          POSTGRES_PASSWORD: garantias
+          POSTGRES_DB: garantias_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U garantias" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://garantias:garantias@localhost:5432/garantias_test
+      DATABASE_URL_TEST: postgresql://garantias:garantias@localhost:5432/garantias_test
+      BETTER_AUTH_SECRET: ci-secreto-de-pruebas-con-mas-de-32-caracteres
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:int
+      - run: npm run build
