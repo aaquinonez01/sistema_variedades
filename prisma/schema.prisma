@@ -1,0 +1,87 @@
+// Esquema de datos del Registro de Garantías.
+// Reglas que Prisma no expresa (índices únicos parciales, CHECK, extensiones)
+// viven en la migración "reglas_negocio".
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Etapa {
+  ALQUILER
+  RETIRO
+  DEVOLUCION
+}
+
+enum TipoGarantia {
+  CEDULA
+  LICENCIA
+  CERT_VOTACION
+  PASAPORTE
+  NINGUNO
+}
+
+enum EstadoDocumento {
+  GUARDADO
+  RETIRADO
+}
+
+enum OrigenRegistro {
+  PAGINA
+  EXCEL
+}
+
+model Registro {
+  id                      Int             @id @default(autoincrement())
+  ticketAlquiler          String
+  ticketRetiro            String?
+  etapa                   Etapa           @default(ALQUILER)
+  esApartado              Boolean         @default(false)
+  tipoGarantia            TipoGarantia
+  numeroDocumento         String?
+  nombreCliente           String
+  celular                 String
+  descripcionAlquiler     String
+  numeroPrendas           Int
+  valorTotal              Decimal         @db.Decimal(10, 2)
+  valorRecibido           Decimal         @db.Decimal(10, 2)
+  fechaApartado           DateTime?       @db.Date
+  fechaAlquiler           DateTime        @db.Date
+  fechaDevolucionAcordada DateTime?       @db.Date
+  fechaRetiroDisfraz      DateTime?
+  estadoDocumento         EstadoDocumento @default(GUARDADO)
+  fechaRetiroDocumento    DateTime?
+  observacion             String?
+  origen                  OrigenRegistro  @default(PAGINA)
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+  createdById             String
+  updatedById             String?
+  deletedAt               DateTime?
+  deletedById             String?
+
+  bitacora Bitacora[]
+
+  @@index([ticketAlquiler])
+  @@index([ticketRetiro])
+  @@index([numeroDocumento])
+  @@index([estadoDocumento, fechaDevolucionAcordada])
+  @@index([nombreCliente(ops: raw("gin_trgm_ops"))], type: Gin, map: "registro_nombre_trgm")
+}
+
+model Bitacora {
+  id         Int      @id @default(autoincrement())
+  registroId Int
+  usuarioId  String
+  accion     String
+  cambios    Json
+  fecha      DateTime @default(now())
+
+  registro Registro @relation(fields: [registroId], references: [id])
+
+  @@index([registroId])
+}

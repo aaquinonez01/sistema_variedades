@@ -100,7 +100,7 @@ prisma/
 | nombreCliente, celular | String | |
 | descripcionAlquiler | String | |
 | numeroPrendas | Int ≥ 1 | |
-| valorTotal, valorRecibido | Decimal(10,2) | Saldo = total − recibido, calculado (columna generada en PostgreSQL) |
+| valorTotal, valorRecibido | Decimal(10,2) | Saldo = total − recibido, calculado en la app con `calcularSaldo()` y en SQL de reportes (Prisma no soporta columnas generadas) |
 | fechaApartado | Date opcional | |
 | fechaAlquiler | Date | |
 | fechaDevolucionAcordada | Date (opcional en apartado) | |
@@ -140,7 +140,7 @@ Apartado:          ALQUILER/GUARDADO ─(ticket R)─► RETIRO/GUARDADO ─► 
 
 **Usuario**: tablas de Better Auth + `rol` (ALQUILER, DEVOLUCION, ADMIN) + `activo`.
 
-**Derivados (no se guardan)**: saldo (columna generada), grupo de 50 = `ceil(número del ticket / 50)`, "vencido" = `estadoDocumento = GUARDADO` y `fechaDevolucionAcordada < hoy`.
+**Derivados (no se guardan)**: saldo (`calcularSaldo`), grupo de 50 = `ceil(número del ticket / 50)`, "vencido" = `estadoDocumento = GUARDADO` y `fechaDevolucionAcordada < hoy`.
 
 ### 6.3 Permisos
 
