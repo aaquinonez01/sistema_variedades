@@ -1,44 +1,80 @@
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
+import { nombreDeRol, puede } from '@/lib/permisos';
 import { usuarioActualORedirigir } from '@/lib/sesion';
-import { nombreDeRol } from '@/lib/permisos';
 import { AtajosGlobales } from './atajos-globales';
 import { BotonSalir } from './boton-salir';
+import { Navegacion, type ClaveNavegacion } from './navegacion';
 
-async function UsuarioEnBarra() {
-  const usuario = await usuarioActualORedirigir();
+function Marca() {
   return (
-    <div className="flex items-center gap-3">
-      <div className="text-right leading-tight">
-        <p className="text-sm font-semibold">{usuario.nombre}</p>
-        <p className="text-tinta-tenue text-xs">{nombreDeRol[usuario.rol]}</p>
-      </div>
-      <span className="bg-marca-suave text-marca grid size-9 place-items-center rounded-full text-sm font-bold">
-        {usuario.nombre.charAt(0).toUpperCase()}
+    <Link href="/" className="flex items-center gap-3 px-1">
+      <span className="relative grid size-10 place-items-center rounded-xl bg-[#f6d48c] font-mono text-sm font-bold text-[#5a3a05] shadow-inner">
+        RG
+        <span
+          aria-hidden
+          className="absolute top-1/2 -left-1.5 size-3 -translate-y-1/2 rounded-full bg-[#1b1712]"
+        />
+        <span
+          aria-hidden
+          className="absolute top-1/2 -right-1.5 size-3 -translate-y-1/2 rounded-full bg-[#1b1712]"
+        />
       </span>
-      <BotonSalir />
-    </div>
+      <span className="hidden leading-tight sm:block">
+        <span className="font-titulo block text-[15px] font-bold text-white">
+          Registro de Garantías
+        </span>
+        <span className="block text-xs text-white/45">Alquiler de disfraces</span>
+      </span>
+    </Link>
+  );
+}
+
+async function BarraLateral() {
+  const u = await usuarioActualORedirigir();
+  const secciones: ClaveNavegacion[] = ['panel'];
+  if (puede(u.rol, 'crearRegistro')) secciones.push('cargar');
+  if (puede(u.rol, 'buscar')) secciones.push('buscar');
+  if (puede(u.rol, 'verReportes')) secciones.push('reportes');
+  if (puede(u.rol, 'gestionarUsuarios')) secciones.push('usuarios');
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-4 lg:block lg:space-y-8">
+        <Marca />
+        <div className="lg:space-y-2">
+          <p className="hidden px-3 text-[11px] font-semibold tracking-[0.14em] text-white/35 uppercase lg:block">
+            Menú
+          </p>
+          <Navegacion secciones={secciones} />
+        </div>
+      </div>
+      <div className="mt-auto hidden items-center gap-3 rounded-xl bg-white/[0.05] p-3 lg:flex">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#c9a7ef] text-sm font-bold text-[#2c1145]">
+          {u.nombre.charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-sm font-semibold text-white">{u.nombre}</p>
+          <p className="truncate text-xs text-white/50">{nombreDeRol[u.rol]}</p>
+        </div>
+        <BotonSalir />
+      </div>
+    </>
   );
 }
 
 export default function LayoutApp({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
       <AtajosGlobales />
-      <header className="border-borde bg-superficie/80 sticky top-0 z-10 border-b backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="bg-marca grid size-8 place-items-center rounded-lg font-mono text-xs font-bold text-white">
-              RG
-            </span>
-            <span className="font-titulo text-lg font-bold">Registro de Garantías</span>
-          </Link>
-          <Suspense fallback={<div className="bg-papel-hondo h-9 w-48 animate-pulse rounded-lg" />}>
-            <UsuarioEnBarra />
-          </Suspense>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-6 py-10">{children}</main>
+      <aside className="sticky top-0 z-20 flex flex-col bg-[#1b1712] px-4 py-3 lg:h-screen lg:px-5 lg:py-6">
+        <Suspense fallback={<div className="h-10" />}>
+          <BarraLateral />
+        </Suspense>
+      </aside>
+      <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+        <div className="mx-auto max-w-6xl">{children}</div>
+      </main>
     </div>
   );
 }

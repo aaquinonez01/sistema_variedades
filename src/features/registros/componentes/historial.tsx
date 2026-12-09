@@ -40,7 +40,10 @@ export function Historial({ eventos }: { eventos: FichaRegistro['bitacora'] }) {
   return (
     <section data-testid="historial" className="space-y-3">
       <h2 className="text-tinta-suave text-sm font-semibold tracking-wider uppercase">Historial</h2>
-      <ol className="border-borde relative space-y-4 border-l-2 pl-5">
+      {eventos.length === 0 ? (
+        <p className="text-tinta-tenue text-sm">Sin movimientos registrados.</p>
+      ) : null}
+      <ol className="border-borde relative space-y-4 border-l-2 pl-5 empty:hidden">
         {eventos.map((e) => (
           <li key={e.id} className="relative">
             <span

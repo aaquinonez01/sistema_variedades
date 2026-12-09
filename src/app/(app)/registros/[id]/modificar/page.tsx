@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { EncabezadoPagina } from '@/components/ui/encabezado-pagina';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { FormularioSticker } from '@/features/registros/componentes/formulario-sticker';
@@ -30,17 +30,16 @@ async function Contenido({ params }: { params: PageProps<'/registros/[id]/modifi
     );
   }
   return (
-    <div className="space-y-6">
-      <Link
-        href={`/registros/${id}`}
-        className="text-tinta-suave hover:text-tinta text-sm font-medium"
-      >
-        ← Volver al registro
-      </Link>
-      <div className="space-y-1">
-        <h1 className="text-3xl font-bold">Modificar {registro.ticketAlquiler}</h1>
-        <p className="text-tinta-suave">Cada cambio queda en el historial con tu nombre.</p>
-      </div>
+    <div>
+      <EncabezadoPagina
+        migas={[
+          { texto: 'Buscar', href: '/buscar' },
+          { texto: registro.ticketAlquiler, href: `/registros/${id}` },
+          { texto: 'Modificar' },
+        ]}
+        titulo={`Modificar ${registro.ticketAlquiler}`}
+        descripcion="Cada cambio queda en el historial con tu nombre."
+      />
       <FormularioSticker
         modo="modificar"
         registroId={id}

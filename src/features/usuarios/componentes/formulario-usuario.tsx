@@ -45,7 +45,7 @@ export function FormularioUsuario() {
       ref={formulario}
       action={enviar}
       data-testid="nuevo-usuario"
-      className="bg-superficie shadow-elevado space-y-4 rounded-2xl p-6"
+      className="bg-superficie border-borde/70 space-y-4 rounded-2xl border p-6 shadow-[0_10px_30px_-18px_rgb(31_27_22/0.35)]"
     >
       <h2 className="text-lg font-semibold">Nuevo usuario</h2>
       <Campo etiqueta="Nombre" name="nombre" placeholder="Nombre y apellido" required />

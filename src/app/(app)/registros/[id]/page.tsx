@@ -1,3 +1,4 @@
+import { ChevronRight, Phone } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
@@ -35,13 +36,21 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
 
   return (
     <div className="space-y-8">
-      <Link href="/buscar" className="text-tinta-suave hover:text-tinta text-sm font-medium">
-        ← Volver a buscar
-      </Link>
+      <nav aria-label="Ruta" className="text-tinta-tenue flex items-center gap-1 text-sm">
+        <Link href="/" className="hover:text-tinta">
+          Panel
+        </Link>
+        <ChevronRight aria-hidden className="size-3.5" />
+        <Link href="/buscar" className="hover:text-tinta">
+          Buscar
+        </Link>
+        <ChevronRight aria-hidden className="size-3.5" />
+        <span className="text-tinta-suave font-mono">{r.ticketAlquiler}</span>
+      </nav>
 
       <header
         data-testid="cabecera"
-        className="bg-superficie shadow-ticket flex flex-col overflow-hidden rounded-2xl sm:flex-row"
+        className="bg-superficie border-borde/70 flex flex-col overflow-hidden rounded-2xl border shadow-[0_10px_30px_-18px_rgb(31_27_22/0.35)] sm:flex-row"
       >
         <div
           className={`flex flex-col justify-center px-8 py-6 ${
@@ -78,12 +87,16 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
 
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div className="space-y-8">
-          <section className="bg-superficie shadow-ticket rounded-2xl p-6">
+          <section className="bg-superficie border-borde/70 rounded-2xl border p-6">
             <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-3">
               <Dato etiqueta="Disfraz">{r.descripcionAlquiler}</Dato>
               <Dato etiqueta="Prendas">{r.numeroPrendas}</Dato>
               <Dato etiqueta="Celular">
-                <a href={`tel:${r.celular}`} className="text-marca font-mono hover:underline">
+                <a
+                  href={`tel:${r.celular}`}
+                  className="text-marca inline-flex items-center gap-1.5 font-mono hover:underline"
+                >
+                  <Phone aria-hidden className="size-3.5" />
                   {r.celular}
                 </a>
               </Dato>

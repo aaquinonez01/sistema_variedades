@@ -30,9 +30,10 @@ test.describe('Usuarios', () => {
     await pedro.getByLabel('Usuario').fill('pedro');
     await pedro.getByLabel('Contraseña').fill('clave-pedro-1');
     await pedro.getByRole('button', { name: 'Entrar' }).click();
-    await expect(pedro.getByRole('heading', { name: '¿Qué vamos a hacer?' })).toBeVisible();
-    await expect(pedro.getByRole('heading', { name: 'Buscar' })).toBeVisible();
-    await expect(pedro.getByRole('heading', { name: 'Cargar stickers' })).toHaveCount(0);
+    const menu = pedro.getByRole('navigation', { name: 'Principal' });
+    await expect(menu).toBeVisible({ timeout: 30_000 });
+    await expect(menu.getByRole('link', { name: /Buscar/ })).toBeVisible();
+    await expect(menu.getByRole('link', { name: /Cargar stickers/ })).toHaveCount(0);
 
     // El administrador lo desactiva y la sesión abierta de Pedro cae al recargar
     await fila.getByRole('button', { name: 'Desactivar' }).click();

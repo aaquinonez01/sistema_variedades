@@ -40,7 +40,7 @@ export function PanelDevolucion({
   return (
     <section
       data-testid="panel-devolucion"
-      className="bg-superficie shadow-elevado space-y-5 rounded-2xl p-6"
+      className="bg-superficie border-borde/70 space-y-5 rounded-2xl border p-6 shadow-[0_10px_30px_-18px_rgb(31_27_22/0.35)]"
     >
       <h2 className="text-lg font-semibold">Devolución</h2>
 

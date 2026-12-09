@@ -26,7 +26,7 @@ const campos = {
 /** Busca por ticket (A o R), número de documento o nombre (sin tildes). Guardados primero. */
 export async function buscarRegistros(
   consulta: string,
-  opciones: { fecha?: string; limite?: number } = {},
+  opciones: { fecha?: string; limite?: number; estado?: 'GUARDADO' | 'RETIRADO' } = {},
   db: PrismaClient = prisma,
 ) {
   const busqueda = detectarBusqueda(consulta);
@@ -56,7 +56,11 @@ export async function buscarRegistros(
   }
 
   const registros = await db.registro.findMany({
-    where: { deletedAt: null, ...filtro },
+    where: {
+      deletedAt: null,
+      ...filtro,
+      ...(opciones.estado && { estadoDocumento: opciones.estado }),
+    },
     orderBy: [{ estadoDocumento: 'asc' }, { fechaAlquiler: 'desc' }, { id: 'desc' }],
     take: opciones.limite ?? 50,
     select: campos,

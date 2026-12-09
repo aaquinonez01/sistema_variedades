@@ -7,7 +7,7 @@ export async function entrarComo(page: Page, quien: keyof typeof USUARIOS) {
   await page.getByLabel('Usuario').fill(u.usuario);
   await page.getByLabel('Contraseña').fill(u.clave);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('heading', { name: '¿Qué vamos a hacer?' })).toBeVisible({
+  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible({
     timeout: 30_000,
   });
 }

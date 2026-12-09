@@ -74,6 +74,18 @@ describe('buscarRegistros', () => {
     expect(r.map((x) => x.id)).toEqual([viejo.id]);
   });
 
+  it('filtra por estado del documento', async () => {
+    const viejo = await crearRegistro(sticker({ fechaAlquiler: '2026-06-01' }), 'u1', db);
+    await db.registro.update({ where: { id: viejo.id }, data: { estadoDocumento: 'RETIRADO' } });
+    const nuevo = await crearRegistro(sticker({}), 'u1', db);
+    expect((await buscarRegistros('jose', { estado: 'RETIRADO' }, db)).map((r) => r.id)).toEqual([
+      viejo.id,
+    ]);
+    expect((await buscarRegistros('jose', { estado: 'GUARDADO' }, db)).map((r) => r.id)).toEqual([
+      nuevo.id,
+    ]);
+  });
+
   it('devuelve saldo y grupo de 50', async () => {
     await crearRegistro(sticker({}), 'u1', db);
     const [r] = await buscarRegistros('A045', {}, db);

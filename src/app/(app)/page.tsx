@@ -1,99 +1,270 @@
+import {
+  Archive,
+  ArrowRight,
+  CheckCircle2,
+  FilePlus2,
+  PencilLine,
+  Search,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { Atajo } from '@/components/ui/atajo';
+import { EncabezadoPagina } from '@/components/ui/encabezado-pagina';
+import { Indicador } from '@/components/ui/indicador';
+import { formatearMonto } from '@/components/ui/monto';
+import { Tarjeta } from '@/components/ui/tarjeta';
+import { obtenerResumen, type Resumen } from '@/features/panel/resumen';
+import { formatearFechaHora, ZONA_LOCAL } from '@/lib/fecha';
 import { puede } from '@/lib/permisos';
 import { usuarioActualORedirigir } from '@/lib/sesion';
 
-type Acceso = {
+const fechaLarga = new Intl.DateTimeFormat('es-EC', {
+  timeZone: ZONA_LOCAL,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+function AccesoRapido({
+  href,
+  titulo,
+  descripcion,
+  icono: Icono,
+  atajo,
+  principal,
+}: {
+  href: string;
   titulo: string;
   descripcion: string;
+  icono: LucideIcon;
   atajo: string;
-  ruta?: string;
-  destacado?: boolean;
-};
-
-async function Accesos() {
-  const { nombre, rol } = await usuarioActualORedirigir();
-  const accesos: Acceso[] = [];
-  if (puede(rol, 'crearRegistro'))
-    accesos.push({
-      titulo: 'Cargar stickers',
-      descripcion: 'Pasa los stickers del día, uno tras otro, solo con el teclado.',
-      atajo: 'N',
-      ruta: '/registros/nuevo',
-      destacado: rol === 'ALQUILER',
-    });
-  if (puede(rol, 'buscar'))
-    accesos.push({
-      titulo: 'Buscar',
-      descripcion: 'Encuentra un registro por ticket A o R, nombre o cédula.',
-      atajo: '/',
-      ruta: '/buscar',
-      destacado: rol === 'DEVOLUCION',
-    });
-  if (puede(rol, 'verReportes'))
-    accesos.push({
-      titulo: 'Reportes',
-      descripcion: 'Documentos guardados y clientes a los que hay que llamar.',
-      atajo: 'R',
-    });
-  // Los reportes llegan en la Entrega 2; sin ruta todavía.
-  if (puede(rol, 'gestionarUsuarios'))
-    accesos.push({
-      titulo: 'Usuarios',
-      descripcion: 'Crea usuarios, asigna roles y desactiva accesos.',
-      atajo: 'U',
-      ruta: '/usuarios',
-    });
-
+  principal?: boolean;
+}) {
   return (
-    <>
-      <div className="mb-10 space-y-1">
-        <p className="text-tinta-suave">Hola, {nombre.split(' ')[0]}</p>
-        <h1 className="text-4xl font-bold">¿Qué vamos a hacer?</h1>
-      </div>
-      <ul className="grid gap-5 sm:grid-cols-2">
-        {accesos.map((a) => (
-          <li key={a.titulo}>
-            <TarjetaAcceso acceso={a} />
-          </li>
-        ))}
-      </ul>
-    </>
+    <Link
+      href={href}
+      className={
+        principal
+          ? 'group bg-marca hover:bg-marca-hondo flex items-center gap-4 rounded-2xl p-5 text-white shadow-[0_10px_30px_-12px_rgb(91_42_134/0.6)] transition'
+          : 'group bg-superficie border-borde/70 hover:border-borde-fuerte flex items-center gap-4 rounded-2xl border p-5 transition'
+      }
+    >
+      <span
+        className={
+          principal
+            ? 'grid size-11 shrink-0 place-items-center rounded-xl bg-white/15'
+            : 'bg-marca-suave text-marca grid size-11 shrink-0 place-items-center rounded-xl'
+        }
+      >
+        <Icono aria-hidden className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{titulo}</span>
+        <span
+          className={principal ? 'block text-sm text-white/75' : 'text-tinta-suave block text-sm'}
+        >
+          {descripcion}
+        </span>
+      </span>
+      <kbd
+        className={
+          principal
+            ? 'rounded border border-white/25 px-1.5 font-mono text-xs text-white/70'
+            : 'border-borde text-tinta-tenue rounded border px-1.5 font-mono text-xs'
+        }
+      >
+        {atajo}
+      </kbd>
+      <ArrowRight
+        aria-hidden
+        className="size-4 opacity-50 transition group-hover:translate-x-0.5 group-hover:opacity-100"
+      />
+    </Link>
   );
 }
 
-function TarjetaAcceso({ acceso: a }: { acceso: Acceso }) {
-  const clase = a.destacado
-    ? 'bg-marca shadow-elevado text-white hover:bg-marca-hondo'
-    : 'bg-superficie shadow-ticket hover:shadow-elevado';
-  const contenido = (
-    <>
-      <div className="flex items-start justify-between">
-        <h2 className="text-xl font-semibold">{a.titulo}</h2>
-        <Atajo tecla={a.atajo} />
-      </div>
-      <p className={a.destacado ? 'mt-2 text-white/80' : 'text-tinta-suave mt-2'}>
-        {a.descripcion}
-      </p>
-      <p className={a.destacado ? 'mt-6 text-sm text-white/70' : 'text-tinta-tenue mt-6 text-sm'}>
-        {a.ruta ? 'Abrir →' : 'Disponible en la Entrega 2'}
-      </p>
-    </>
+/** Ocupación de cada grupo de 50: una barra por grupo, un solo color (documentos guardados). */
+function OcupacionPorGrupo({ grupos }: { grupos: Resumen['porGrupo'] }) {
+  if (grupos.length === 0) {
+    return (
+      <p className="text-tinta-tenue py-6 text-center text-sm">No hay documentos guardados.</p>
+    );
+  }
+  const mayor = Math.max(...grupos.map((g) => g.cantidad));
+  return (
+    <ul className="space-y-3">
+      {grupos.map((g) => (
+        <li key={g.desde} className="grid grid-cols-[72px_1fr_32px] items-center gap-3 text-sm">
+          <span className="text-tinta-suave font-mono text-xs">
+            {g.desde}–{g.hasta}
+          </span>
+          <span
+            className="bg-papel-hondo h-2.5 overflow-hidden rounded-full"
+            title={`${g.cantidad} documentos guardados en el grupo ${g.desde}–${g.hasta}`}
+          >
+            <span
+              className="bg-guardado block h-full rounded-full"
+              style={{ width: `${Math.max(4, (g.cantidad / mayor) * 100)}%` }}
+            />
+          </span>
+          <span className="text-right font-semibold tabular-nums">{g.cantidad}</span>
+        </li>
+      ))}
+    </ul>
   );
-  return a.ruta ? (
-    <Link href={a.ruta} className={`block h-full rounded-2xl p-6 transition ${clase}`}>
-      {contenido}
-    </Link>
-  ) : (
-    <div className={`h-full rounded-2xl p-6 opacity-75 ${clase}`}>{contenido}</div>
+}
+
+const ICONO_ACCION: Record<string, { icono: LucideIcon; clase: string; texto: string }> = {
+  CREAR: { icono: FilePlus2, clase: 'bg-marca-suave text-marca', texto: 'Registró' },
+  COBRAR: { icono: Wallet, clase: 'bg-saldo-suave text-saldo', texto: 'Cobró' },
+  MARCAR_RETIRADO: {
+    icono: CheckCircle2,
+    clase: 'bg-retirado-suave text-retirado',
+    texto: 'Entregó el documento de',
+  },
+  MODIFICAR: { icono: PencilLine, clase: 'bg-papel-hondo text-tinta-suave', texto: 'Modificó' },
+};
+
+function Movimientos({ movimientos }: { movimientos: Resumen['movimientos'] }) {
+  if (movimientos.length === 0) {
+    return <p className="text-tinta-tenue py-6 text-center text-sm">Todavía no hay movimientos.</p>;
+  }
+  return (
+    <ul className="divide-borde/70 -my-2 divide-y">
+      {movimientos.map((m) => {
+        const a = ICONO_ACCION[m.accion] ?? ICONO_ACCION.MODIFICAR!;
+        const cobrado = m.accion === 'COBRAR' ? Number(m.cambios.despues?.cobrado ?? 0) : null;
+        return (
+          <li key={m.id}>
+            <Link
+              href={`/registros/${m.registroId}`}
+              className="hover:bg-papel/60 -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5"
+            >
+              <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${a.clase}`}>
+                <a.icono aria-hidden className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="font-medium">{m.usuario}</span>{' '}
+                <span className="text-tinta-suave">
+                  {a.texto} {cobrado !== null ? `${formatearMonto(cobrado)} de` : ''}
+                </span>{' '}
+                <span className="font-mono text-xs font-semibold">{m.ticket}</span>{' '}
+                <span className="text-tinta-suave truncate">· {m.cliente}</span>
+              </span>
+              <span className="text-tinta-tenue shrink-0 text-xs">
+                {formatearFechaHora(m.fecha)}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+async function Panel() {
+  const usuario = await usuarioActualORedirigir();
+  const verCifras = puede(usuario.rol, 'buscar');
+  const resumen = verCifras ? await obtenerResumen() : null;
+  const hoy = fechaLarga.format(new Date());
+
+  return (
+    <>
+      <EncabezadoPagina
+        migas={[{ texto: hoy.charAt(0).toUpperCase() + hoy.slice(1) }]}
+        titulo={`Hola, ${usuario.nombre.split(' ')[0]}`}
+        descripcion="Así está el local hoy."
+      />
+
+      {resumen ? (
+        <section aria-label="Resumen" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Indicador
+            etiqueta="En custodia"
+            valor={String(resumen.enCustodia)}
+            detalle="Documentos guardados en el local"
+            icono={Archive}
+            tono="guardado"
+          />
+          <Indicador
+            etiqueta="Saldo por cobrar"
+            valor={formatearMonto(resumen.saldoPorCobrar)}
+            detalle="De los documentos guardados"
+            icono={Wallet}
+            tono="saldo"
+          />
+          <Indicador
+            etiqueta="Cargados hoy"
+            valor={String(resumen.cargadosHoy)}
+            detalle="Stickers pasados a la página"
+            icono={FilePlus2}
+            tono="marca"
+          />
+          <Indicador
+            etiqueta="Entregados hoy"
+            valor={String(resumen.entregadosHoy)}
+            detalle="Documentos devueltos al cliente"
+            icono={CheckCircle2}
+            tono="retirado"
+          />
+        </section>
+      ) : null}
+
+      <section aria-label="Accesos rápidos" className="mt-6 grid gap-4 md:grid-cols-2">
+        {puede(usuario.rol, 'crearRegistro') ? (
+          <AccesoRapido
+            href="/registros/nuevo"
+            titulo="Cargar stickers"
+            descripcion="Pasa los stickers del día, solo con el teclado."
+            icono={FilePlus2}
+            atajo="N"
+            principal={usuario.rol !== 'DEVOLUCION'}
+          />
+        ) : null}
+        {puede(usuario.rol, 'buscar') ? (
+          <AccesoRapido
+            href="/buscar"
+            titulo="Buscar un registro"
+            descripcion="Por ticket A o R, nombre o cédula."
+            icono={Search}
+            atajo="/"
+            principal={usuario.rol === 'DEVOLUCION'}
+          />
+        ) : null}
+      </section>
+
+      {resumen ? (
+        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <Tarjeta
+            titulo="Ocupación por grupo"
+            descripcion="Documentos guardados en cada grupo de 50"
+          >
+            <OcupacionPorGrupo grupos={resumen.porGrupo} />
+          </Tarjeta>
+          <Tarjeta titulo="Últimos movimientos" descripcion="Lo más reciente primero">
+            <Movimientos movimientos={resumen.movimientos} />
+          </Tarjeta>
+        </div>
+      ) : null}
+    </>
   );
 }
 
 export default function Inicio() {
   return (
-    <Suspense fallback={<div className="bg-papel-hondo h-40 animate-pulse rounded-2xl" />}>
-      <Accesos />
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <div className="bg-papel-hondo h-16 w-72 animate-pulse rounded-xl" />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="bg-papel-hondo h-32 animate-pulse rounded-2xl" />
+            ))}
+          </div>
+        </div>
+      }
+    >
+      <Panel />
     </Suspense>
   );
 }

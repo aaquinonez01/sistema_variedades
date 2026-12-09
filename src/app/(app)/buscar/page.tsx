@@ -1,5 +1,9 @@
+import { clsx } from 'clsx';
+import { CalendarDays, Search, SearchX } from 'lucide-react';
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { Boton } from '@/components/ui/boton';
+import { EncabezadoPagina } from '@/components/ui/encabezado-pagina';
 import { buscarRegistros } from '@/features/registros/buscar';
 import { ResultadoRegistro } from '@/features/registros/componentes/resultado-registro';
 import { puede } from '@/lib/permisos';
@@ -8,16 +12,27 @@ import { usuarioActualORedirigir } from '@/lib/sesion';
 export const metadata = { title: 'Buscar · Registro de Garantías' };
 
 type Parametros = PageProps<'/buscar'>['searchParams'];
+type Estado = 'GUARDADO' | 'RETIRADO';
 
 function texto(valor: string | string[] | undefined): string {
   return (Array.isArray(valor) ? valor[0] : valor)?.trim() ?? '';
 }
 
+function leerEstado(valor: string): Estado | undefined {
+  return valor === 'GUARDADO' || valor === 'RETIRADO' ? valor : undefined;
+}
+
 async function Formulario({ searchParams }: { searchParams: Parametros }) {
   const p = await searchParams;
+  const estado = leerEstado(texto(p.estado));
   return (
-    <form action="/buscar" role="search" className="flex flex-col gap-3 sm:flex-row">
-      <div className="flex-1">
+    <form
+      action="/buscar"
+      role="search"
+      className="bg-superficie border-borde/70 flex flex-col gap-2 rounded-2xl border p-2 shadow-[0_10px_30px_-18px_rgb(31_27_22/0.35)] sm:flex-row sm:items-center"
+    >
+      <label className="flex flex-1 items-center gap-3 px-3">
+        <Search aria-hidden className="text-tinta-tenue size-5 shrink-0" />
         <input
           type="search"
           name="q"
@@ -26,20 +41,61 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
           autoFocus
           autoComplete="off"
           placeholder="Ticket (A045, R007), nombre o número de cédula"
-          className="bg-superficie border-borde-fuerte focus-visible:border-marca focus-visible:ring-marca/20 shadow-ticket h-14 w-full rounded-xl border px-5 text-lg focus-visible:ring-4 focus-visible:outline-none"
+          className="placeholder:text-tinta-tenue h-12 w-full bg-transparent text-lg outline-none"
         />
-      </div>
-      <input
-        type="date"
-        name="fecha"
-        aria-label="Fecha de alquiler (opcional)"
-        defaultValue={texto(p.fecha)}
-        className="bg-superficie border-borde-fuerte h-14 rounded-xl border px-4"
-      />
-      <Boton type="submit" tamano="lg" className="h-14">
+      </label>
+      <label className="border-borde/70 flex items-center gap-2 px-3 sm:border-l">
+        <CalendarDays aria-hidden className="text-tinta-tenue size-4" />
+        <input
+          type="date"
+          name="fecha"
+          aria-label="Fecha de alquiler (opcional)"
+          defaultValue={texto(p.fecha)}
+          className="text-tinta-suave h-12 bg-transparent text-sm outline-none"
+        />
+      </label>
+      {estado ? <input type="hidden" name="estado" value={estado} /> : null}
+      <Boton type="submit" tamano="lg">
         Buscar
       </Boton>
     </form>
+  );
+}
+
+function Filtros({ q, fecha, estado }: { q: string; fecha: string; estado?: Estado }) {
+  const opciones: { valor?: Estado; texto: string }[] = [
+    { texto: 'Todos' },
+    { valor: 'GUARDADO', texto: 'Guardados' },
+    { valor: 'RETIRADO', texto: 'Retirados' },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label="Filtrar por estado"
+      className="bg-papel-hondo flex gap-1 rounded-xl p-1"
+    >
+      {opciones.map((o) => {
+        const params = new URLSearchParams({
+          q,
+          ...(fecha && { fecha }),
+          ...(o.valor && { estado: o.valor }),
+        });
+        const activo = o.valor === estado;
+        return (
+          <Link
+            key={o.texto}
+            href={`/buscar?${params}`}
+            aria-current={activo ? 'true' : undefined}
+            className={clsx(
+              'rounded-lg px-3 py-1.5 text-sm font-medium transition',
+              activo ? 'bg-superficie text-tinta shadow-sm' : 'text-tinta-suave hover:text-tinta',
+            )}
+          >
+            {o.texto}
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
@@ -54,60 +110,76 @@ async function Resultados({ searchParams }: { searchParams: Parametros }) {
   }
   const p = await searchParams;
   const q = texto(p.q);
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(texto(p.fecha)) ? texto(p.fecha) : '';
+  const estado = leerEstado(texto(p.estado));
+
   if (!q) {
     return (
-      <div className="border-borde text-tinta-suave rounded-2xl border border-dashed p-8 text-center">
-        <p className="text-tinta font-semibold">Escribe lo que tengas a mano</p>
-        <p className="mt-1 text-sm">
-          El ticket del cliente (A o R), su nombre aunque sea sin tildes, o el número de su cédula.
-        </p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[
+          ['A045 o r7', 'Ticket de alquiler o de retiro, aunque sea en minúscula o sin ceros.'],
+          ['0912345678', 'Número de cédula u otro documento que dejó el cliente.'],
+          ['jose perez', 'Nombre o apellido, sin preocuparte por las tildes.'],
+        ].map(([ejemplo, ayuda]) => (
+          <div key={ejemplo} className="border-borde rounded-2xl border border-dashed p-5">
+            <p className="font-mono text-sm font-semibold">{ejemplo}</p>
+            <p className="text-tinta-suave mt-1 text-sm">{ayuda}</p>
+          </div>
+        ))}
       </div>
     );
   }
 
-  const fecha = texto(p.fecha) || undefined;
-  const resultados = await buscarRegistros(q, { fecha });
-  if (resultados.length === 0) {
-    return (
-      <div className="bg-superficie rounded-2xl p-8 text-center">
-        <p className="font-semibold">No hay registros para “{q}”</p>
-        <p className="text-tinta-suave mt-1 text-sm">
-          Revisa el número del ticket o prueba con el nombre o la cédula.
-        </p>
-      </div>
-    );
-  }
+  const resultados = await buscarRegistros(q, { fecha: fecha || undefined, estado });
   const guardados = resultados.filter((r) => r.estadoDocumento === 'GUARDADO').length;
+
   return (
-    <section className="space-y-3">
-      <p className="text-tinta-suave text-sm">
-        {resultados.length} {resultados.length === 1 ? 'resultado' : 'resultados'} · {guardados} con
-        documento guardado
-      </p>
-      <ul className="space-y-3">
-        {resultados.map((r) => (
-          <li key={r.id}>
-            <ResultadoRegistro r={r} />
-          </li>
-        ))}
-      </ul>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-tinta-suave text-sm">
+          <span className="text-tinta font-semibold">{resultados.length}</span>{' '}
+          {resultados.length === 1 ? 'resultado' : 'resultados'} para “{q}” · {guardados} con
+          documento guardado
+        </p>
+        <Filtros q={q} fecha={fecha} estado={estado} />
+      </div>
+      {resultados.length === 0 ? (
+        <div className="bg-superficie border-borde/70 flex flex-col items-center rounded-2xl border px-6 py-12 text-center">
+          <SearchX aria-hidden className="text-tinta-tenue size-10" />
+          <p className="mt-3 font-semibold">No hay registros para “{q}”</p>
+          <p className="text-tinta-suave mt-1 text-sm">
+            Revisa el número del ticket o prueba con el nombre o la cédula.
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {resultados.map((r) => (
+            <li key={r.id}>
+              <ResultadoRegistro r={r} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
 export default function Buscar({ searchParams }: PageProps<'/buscar'>) {
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-bold">Buscar</h1>
-        <p className="text-tinta-suave">Encuentra un registro para atender al cliente.</p>
+    <>
+      <EncabezadoPagina
+        migas={[{ texto: 'Panel', href: '/' }, { texto: 'Buscar' }]}
+        titulo="Buscar"
+        descripcion="Encuentra el registro para atender al cliente."
+      />
+      <div className="space-y-6">
+        <Suspense fallback={<div className="bg-papel-hondo h-16 animate-pulse rounded-2xl" />}>
+          <Formulario searchParams={searchParams} />
+        </Suspense>
+        <Suspense fallback={<div className="bg-papel-hondo h-40 animate-pulse rounded-2xl" />}>
+          <Resultados searchParams={searchParams} />
+        </Suspense>
       </div>
-      <Suspense fallback={<div className="bg-papel-hondo h-14 animate-pulse rounded-xl" />}>
-        <Formulario searchParams={searchParams} />
-      </Suspense>
-      <Suspense fallback={<div className="bg-papel-hondo h-40 animate-pulse rounded-2xl" />}>
-        <Resultados searchParams={searchParams} />
-      </Suspense>
-    </div>
+    </>
   );
 }
