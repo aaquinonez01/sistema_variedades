@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { limpiarBase, prismaPrueba as db } from '@/test/db';
-import { buscarRegistros } from './buscar';
+import { buscarRegistros, ultimosRegistros } from './buscar';
 import { crearRegistro } from './crear-registro';
 import { esquemaNuevoRegistro } from './esquemas';
 
@@ -90,5 +90,45 @@ describe('buscarRegistros', () => {
     await crearRegistro(sticker({}), 'u1', db);
     const [r] = await buscarRegistros('A045', {}, db);
     expect(r).toMatchObject({ saldo: 10, grupo: { desde: 1, hasta: 50 } });
+  });
+});
+
+describe('ultimosRegistros', () => {
+  it('lista los últimos cargados primero y respeta estado, fecha y límite', async () => {
+    const a = await crearRegistro(
+      sticker({ ticketAlquiler: 'A001', nombreCliente: 'Uno' }),
+      'u1',
+      db,
+    );
+    await crearRegistro(
+      sticker({ ticketAlquiler: 'A002', nombreCliente: 'Dos', fechaAlquiler: '2026-12-09' }),
+      'u1',
+      db,
+    );
+    await crearRegistro(sticker({ ticketAlquiler: 'A003', nombreCliente: 'Tres' }), 'u1', db);
+    await db.registro.update({ where: { id: a.id }, data: { estadoDocumento: 'RETIRADO' } });
+
+    expect((await ultimosRegistros({}, db)).map((r) => r.nombreCliente)).toEqual([
+      'Tres',
+      'Dos',
+      'Uno',
+    ]);
+    expect((await ultimosRegistros({ limite: 2 }, db)).map((r) => r.nombreCliente)).toEqual([
+      'Tres',
+      'Dos',
+    ]);
+    expect(
+      (await ultimosRegistros({ estado: 'RETIRADO' }, db)).map((r) => r.nombreCliente),
+    ).toEqual(['Uno']);
+    expect(
+      (await ultimosRegistros({ fecha: '2026-12-09' }, db)).map((r) => r.nombreCliente),
+    ).toEqual(['Dos']);
+    expect((await ultimosRegistros({}, db))[0]).toMatchObject({ saldo: 10, grupo: { desde: 1 } });
+  });
+
+  it('no muestra registros borrados', async () => {
+    const r = await crearRegistro(sticker({}), 'u1', db);
+    await db.registro.update({ where: { id: r.id }, data: { deletedAt: new Date() } });
+    expect(await ultimosRegistros({}, db)).toEqual([]);
   });
 });

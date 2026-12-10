@@ -14,6 +14,17 @@ test.beforeEach(async () => {
 });
 
 test.describe('Buscar', () => {
+  test('sin escribir nada muestra los últimos registros, el más reciente primero', async ({
+    page,
+  }) => {
+    await entrarComo(page, 'devolucion');
+    await page.goto('/buscar');
+    const resultados = page.getByTestId('ultimos-registros').getByTestId('resultado');
+    await expect(resultados).toHaveCount(2);
+    await expect(resultados.first()).toContainText('Ana Ruiz');
+    await expect(resultados.nth(1)).toContainText('José Pérez');
+  });
+
   test('encuentra por nombre sin tilde y muestra estado, saldo y grupo', async ({ page }) => {
     await entrarComo(page, 'devolucion');
     await page.keyboard.press('/');

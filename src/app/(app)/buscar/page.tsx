@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { Boton } from '@/components/ui/boton';
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina';
-import { buscarRegistros } from '@/features/registros/buscar';
+import { buscarRegistros, ultimosRegistros } from '@/features/registros/buscar';
 import { ResultadoRegistro } from '@/features/registros/componentes/resultado-registro';
 import { puede } from '@/lib/permisos';
 import { usuarioActualORedirigir } from '@/lib/sesion';
@@ -76,7 +76,7 @@ function Filtros({ q, fecha, estado }: { q: string; fecha: string; estado?: Esta
     >
       {opciones.map((o) => {
         const params = new URLSearchParams({
-          q,
+          ...(q && { q }),
           ...(fecha && { fecha }),
           ...(o.valor && { estado: o.valor }),
         });
@@ -114,19 +114,35 @@ async function Resultados({ searchParams }: { searchParams: Parametros }) {
   const estado = leerEstado(texto(p.estado));
 
   if (!q) {
+    const ultimos = await ultimosRegistros({ fecha: fecha || undefined, estado });
     return (
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          ['A045 o r7', 'Ticket de alquiler o de retiro, aunque sea en minúscula o sin ceros.'],
-          ['0912345678', 'Número de cédula u otro documento que dejó el cliente.'],
-          ['jose perez', 'Nombre o apellido, sin preocuparte por las tildes.'],
-        ].map(([ejemplo, ayuda]) => (
-          <div key={ejemplo} className="border-borde rounded-2xl border border-dashed p-5">
-            <p className="font-mono text-sm font-semibold">{ejemplo}</p>
-            <p className="text-tinta-suave mt-1 text-sm">{ayuda}</p>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Últimos registros cargados</h2>
+            <p className="text-tinta-suave text-sm">
+              Busca por ticket (<span className="font-mono">A045</span>,{' '}
+              <span className="font-mono">r7</span>), cédula o nombre, sin preocuparte por las
+              tildes.
+            </p>
           </div>
-        ))}
-      </div>
+          <Filtros q="" fecha={fecha} estado={estado} />
+        </div>
+        {ultimos.length === 0 ? (
+          <div className="bg-superficie border-borde/70 flex flex-col items-center rounded-2xl border px-6 py-12 text-center">
+            <SearchX aria-hidden className="text-tinta-tenue size-10" />
+            <p className="mt-3 font-semibold">Todavía no hay registros</p>
+          </div>
+        ) : (
+          <ul data-testid="ultimos-registros" className="space-y-3">
+            {ultimos.map((r) => (
+              <li key={r.id}>
+                <ResultadoRegistro r={r} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     );
   }
 

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@/generated/prisma/client';
+import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db';
 import { calcularSaldo } from '@/lib/dominio/montos';
 import { grupoDeTicket } from '@/lib/dominio/ticket';
@@ -66,11 +66,35 @@ export async function buscarRegistros(
     select: campos,
   });
 
-  return registros.map((r) => ({
+  return registros.map(aResultado);
+}
+
+/** Los últimos registros cargados (el más reciente primero), para orientarse sin buscar. */
+export async function ultimosRegistros(
+  opciones: { fecha?: string; limite?: number; estado?: 'GUARDADO' | 'RETIRADO' } = {},
+  db: PrismaClient = prisma,
+) {
+  const registros = await db.registro.findMany({
+    where: {
+      deletedAt: null,
+      ...(opciones.fecha && { fechaAlquiler: aFechaSql(opciones.fecha) }),
+      ...(opciones.estado && { estadoDocumento: opciones.estado }),
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: opciones.limite ?? 20,
+    select: campos,
+  });
+  return registros.map(aResultado);
+}
+
+type Fila = Prisma.RegistroGetPayload<{ select: typeof campos }>;
+
+function aResultado(r: Fila) {
+  return {
     ...r,
     valorTotal: Number(r.valorTotal),
     valorRecibido: Number(r.valorRecibido),
     saldo: calcularSaldo(Number(r.valorTotal), Number(r.valorRecibido)),
     grupo: grupoDeTicket(r.ticketAlquiler),
-  }));
+  };
 }
