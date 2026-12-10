@@ -22,3 +22,4 @@ Thumbs.db
 
 /src/generated/prisma
 .next-e2e/
+.next-prod/
