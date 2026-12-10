@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Pantallas con altura de sobra (monitor del local): formularios con más aire. */
+@custom-variant alto (@media (min-height: 820px));
+
 /*
  * Sistema de diseño — Registro de Garantías · Variedades Alejandra
  * Colores oficiales del logo: azul marino, celeste y rojo sobre beige.

@@ -159,7 +159,7 @@ export function FormularioSticker(props: Props) {
       className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]"
     >
       <div className="bg-superficie border-borde/70 shadow-suave overflow-hidden rounded-2xl border">
-        <div className="grid grid-cols-6 gap-x-4 gap-y-3 px-5 pt-4 pb-5 xl:grid-cols-12">
+        <div className="alto:gap-y-5 alto:px-6 alto:pt-6 alto:pb-7 grid grid-cols-6 gap-x-4 gap-y-3 px-5 pt-4 pb-5 xl:grid-cols-12">
           <Grupo texto="Ticket y cliente" />
           <div className="col-span-2 xl:col-span-2">
             <Campo
@@ -259,7 +259,7 @@ export function FormularioSticker(props: Props) {
             <span
               data-testid="saldo-en-vivo"
               className={clsx(
-                'flex h-10 items-center rounded-lg px-3 font-mono text-base font-bold',
+                'alto:h-11 flex h-10 items-center rounded-lg px-3 font-mono text-base font-bold',
                 saldo && saldo > 0 ? 'bg-saldo-suave text-saldo' : 'bg-papel text-tinta',
               )}
             >
@@ -340,7 +340,7 @@ export function FormularioSticker(props: Props) {
           </div>
         </div>
 
-        <div className="bg-papel/70 border-borde/70 sticky bottom-0 flex flex-wrap items-center gap-3 border-t px-5 py-3 backdrop-blur">
+        <div className="bg-papel/70 border-borde/70 alto:px-6 alto:py-4 sticky bottom-0 flex flex-wrap items-center gap-3 border-t px-5 py-3 backdrop-blur">
           <Boton type="submit" tamano="lg" disabled={guardando}>
             {guardando ? 'Guardando…' : modificando ? 'Guardar cambios' : 'Guardar'}{' '}
             <Atajo tecla="Enter" />
@@ -400,7 +400,7 @@ export function FormularioSticker(props: Props) {
 /** Rótulo discreto que separa los grupos de campos (en el mismo orden del sticker). */
 function Grupo({ texto }: { texto: string }) {
   return (
-    <p className="text-tinta-tenue col-span-full -mb-1 flex items-center gap-3 pt-1 text-[11px] font-semibold tracking-[0.14em] uppercase first:pt-0">
+    <p className="text-tinta-tenue alto:pt-2 col-span-full -mb-1 flex items-center gap-3 pt-1 text-[11px] font-semibold tracking-[0.14em] uppercase first:pt-0">
       {texto}
       <span aria-hidden className="bg-borde/80 h-px flex-1" />
     </p>
