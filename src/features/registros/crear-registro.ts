@@ -1,9 +1,8 @@
 import type { PrismaClient } from '@/generated/prisma/client';
-import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db';
 import { aFechaSql } from '@/lib/fecha';
 import { registrarBitacora } from './bitacora';
-import { ErrorDeNegocio } from './errores';
+import { ErrorDeNegocio, mensajeTicketDuplicado } from './errores';
 import type { NuevoRegistro } from './esquemas';
 
 export async function crearRegistro(
@@ -21,6 +20,8 @@ export async function crearRegistro(
             ? aFechaSql(datos.fechaDevolucionAcordada)
             : null,
           fechaApartado: datos.fechaApartado ? aFechaSql(datos.fechaApartado) : null,
+          // Un apartado que ya trae ticket R se cargó después de que el cliente retiró el disfraz.
+          ...(datos.ticketRetiro && { etapa: 'RETIRO' as const, fechaRetiroDisfraz: new Date() }),
           createdById: usuarioId,
         },
         select: { id: true, ticketAlquiler: true },
@@ -34,11 +35,8 @@ export async function crearRegistro(
       return registro;
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      throw new ErrorDeNegocio(
-        `Ya hay un documento guardado con el ticket ${datos.ticketAlquiler}`,
-      );
-    }
+    const duplicado = mensajeTicketDuplicado(error, datos);
+    if (duplicado) throw new ErrorDeNegocio(duplicado);
     throw error;
   }
 }

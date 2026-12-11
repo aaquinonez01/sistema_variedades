@@ -6,6 +6,7 @@ import { EstadoBadge } from '@/components/ui/estado-badge';
 import { Monto } from '@/components/ui/monto';
 import { Historial } from '@/features/registros/componentes/historial';
 import { PanelDevolucion } from '@/features/registros/componentes/panel-devolucion';
+import { PanelRetiro } from '@/features/registros/componentes/panel-retiro';
 import { nombreDeGarantia } from '@/features/registros/esquemas';
 import { obtenerRegistro } from '@/features/registros/obtener-registro';
 import { puedeModificar } from '@/features/registros/puede-modificar';
@@ -33,6 +34,7 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
 
   const guardado = r.estadoDocumento === 'GUARDADO';
   const editable = puedeModificar({ id: usuario.id, rol: usuario.rol }, r);
+  const pendienteDeRetiro = guardado && r.esApartado && !r.ticketRetiro;
 
   return (
     <div className="space-y-8">
@@ -107,6 +109,18 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
               <Dato etiqueta="Apartado">
                 {r.esApartado && r.fechaApartado ? formatearFecha(r.fechaApartado) : 'No'}
               </Dato>
+              {r.esApartado ? (
+                <Dato etiqueta="Retiro del disfraz">
+                  {r.ticketRetiro ? (
+                    <>
+                      <span className="font-mono">{r.ticketRetiro}</span>
+                      {r.fechaRetiroDisfraz ? ` · ${formatearFechaHora(r.fechaRetiroDisfraz)}` : ''}
+                    </>
+                  ) : (
+                    <span className="text-guardado">Pendiente</span>
+                  )}
+                </Dato>
+              ) : null}
               <Dato etiqueta="Valor total">
                 <Monto valor={r.valorTotal} />
               </Dato>
@@ -125,6 +139,13 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
         </div>
 
         <aside className="space-y-4">
+          {pendienteDeRetiro && puede(usuario.rol, 'pasarARetiro') ? (
+            <PanelRetiro
+              registroId={r.id}
+              tipoGarantia={r.tipoGarantia}
+              numeroDocumento={r.numeroDocumento ?? ''}
+            />
+          ) : null}
           {guardado ? (
             <PanelDevolucion
               registroId={r.id}

@@ -8,10 +8,15 @@ import { cobrarSaldo } from './cobrar-saldo';
 import { crearRegistro } from './crear-registro';
 import { marcarRetirado } from './marcar-retirado';
 import { modificarRegistro } from './modificar-registro';
+import { pasarARetiro } from './pasar-a-retiro';
 import { puedeModificar } from './puede-modificar';
 import { validarId, validarObjeto, validarTexto } from './validar-argumentos';
 import { ErrorDeNegocio } from './errores';
-import { esquemaNuevoRegistro, type NuevoRegistroEntrada } from './esquemas';
+import {
+  esquemaNuevoRegistro,
+  type NuevoRegistroEntrada,
+  type PasarARetiroEntrada,
+} from './esquemas';
 
 export type ResultadoAccion<T = object> =
   ({ ok: true } & T) | { ok: false; error: string; campos?: Record<string, string> };
@@ -48,7 +53,8 @@ export async function accionCrearRegistro(
     };
   } catch (error) {
     if (error instanceof ErrorDeNegocio) {
-      return { ok: false, error: error.message, campos: { ticketAlquiler: error.message } };
+      const campo = /ticket R\d/.test(error.message) ? 'ticketRetiro' : 'ticketAlquiler';
+      return { ok: false, error: error.message, campos: { [campo]: error.message } };
     }
     if (error instanceof NoAutorizado) return { ok: false, error: error.message };
     throw error;
@@ -85,6 +91,15 @@ export async function accionMarcarRetirado(idRecibido: number) {
   return comoResultado(async () => {
     const { usuarioId } = await requerirPermiso('marcarRetirado');
     return marcarRetirado(validarId(idRecibido), usuarioId);
+  });
+}
+
+/** El cliente que apartó retira el disfraz con su ticket R. */
+export async function accionPasarARetiro(idRecibido: number, entrada: PasarARetiroEntrada) {
+  return comoResultado(async () => {
+    const { usuarioId } = await requerirPermiso('pasarARetiro');
+    const id = validarId(idRecibido);
+    return pasarARetiro(id, validarObjeto(entrada) as PasarARetiroEntrada, usuarioId);
   });
 }
 

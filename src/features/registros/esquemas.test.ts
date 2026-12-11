@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esquemaNuevoRegistro } from './esquemas';
+import { esquemaNuevoRegistro, esquemaPasarARetiro } from './esquemas';
 
 const valido = {
   ticketAlquiler: ' a45 ',
@@ -74,5 +74,45 @@ describe('esquemaNuevoRegistro', () => {
   it('rechaza montos no numéricos y prendas en cero', () => {
     expect(errores({ ...valido, valorTotal: 'veinte' })).toContain('Monto inválido');
     expect(errores({ ...valido, numeroPrendas: '0' })).toContain('Debe haber al menos 1 prenda');
+  });
+});
+
+describe('ticket R en el sticker', () => {
+  const apartado = { ...valido, esApartado: true, fechaApartado: '2026-12-01' };
+
+  it('es opcional y se normaliza (r7 → R007)', () => {
+    expect(esquemaNuevoRegistro.parse(apartado).ticketRetiro).toBeUndefined();
+    expect(esquemaNuevoRegistro.parse({ ...apartado, ticketRetiro: ' r7 ' }).ticketRetiro).toBe(
+      'R007',
+    );
+  });
+
+  it('rechaza un ticket que no es R', () => {
+    expect(errores({ ...apartado, ticketRetiro: 'A12' })).toContain(
+      'Ticket inválido: usa R seguido del número (R007)',
+    );
+  });
+
+  it('solo va en apartados', () => {
+    expect(errores({ ...valido, ticketRetiro: 'R7' })).toContain(
+      'El ticket R solo se anota en apartados',
+    );
+  });
+});
+
+describe('esquemaPasarARetiro', () => {
+  it('normaliza el ticket y deja la garantía opcional', () => {
+    expect(esquemaPasarARetiro.parse({ ticketRetiro: 'r12' })).toEqual({ ticketRetiro: 'R012' });
+  });
+
+  it('si cambia la garantía a un documento, pide el número', () => {
+    const r = esquemaPasarARetiro.safeParse({ ticketRetiro: 'R1', tipoGarantia: 'CEDULA' });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.message).toBe('Escribe el número del documento');
+  });
+
+  it('rechaza ticket vacío o inválido', () => {
+    expect(esquemaPasarARetiro.safeParse({ ticketRetiro: '' }).success).toBe(false);
+    expect(esquemaPasarARetiro.safeParse({ ticketRetiro: 'A5' }).success).toBe(false);
   });
 });

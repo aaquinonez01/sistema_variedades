@@ -53,6 +53,7 @@ function valoresIniciales(ticket: string, hoy: string): NuevoRegistroEntrada {
     fechaDevolucionAcordada: '',
     esApartado: false,
     fechaApartado: '',
+    ticketRetiro: '',
     observacion: '',
   };
 }
@@ -104,7 +105,7 @@ export function FormularioSticker(props: Props) {
   const total = montoSeguro(watch('valorTotal'));
   const recibido = montoSeguro(watch('valorRecibido')) ?? 0;
   const saldo = total === null ? null : calcularSaldo(total, recibido);
-  const esApartado = watch('esApartado');
+  const esApartado = Boolean(watch('esApartado'));
 
   function limpiar(siguiente = getValues('ticketAlquiler')) {
     reset(valoresIniciales(siguiente, hoy));
@@ -307,7 +308,10 @@ export function FormularioSticker(props: Props) {
                   checked={Boolean(field.value)}
                   onCheckedChange={(v) => {
                     field.onChange(v);
-                    if (!v) formulario.setValue('fechaApartado', '', { shouldDirty: true });
+                    if (!v) {
+                      formulario.setValue('fechaApartado', '', { shouldDirty: true });
+                      formulario.setValue('ticketRetiro', '', { shouldDirty: true });
+                    }
                   }}
                 />
               )}
@@ -330,7 +334,24 @@ export function FormularioSticker(props: Props) {
               />
             </div>
           ) : null}
-          <div className={clsx('col-span-6', esApartado ? 'xl:col-span-6' : 'xl:col-span-9')}>
+          {esApartado && !modificando ? (
+            <div className="col-span-2 xl:col-span-2">
+              <Campo
+                etiqueta="Ticket R"
+                placeholder="Si ya retiró"
+                className="font-mono font-semibold uppercase"
+                error={e.ticketRetiro?.message}
+                {...register('ticketRetiro')}
+              />
+            </div>
+          ) : null}
+          <div
+            className={clsx(
+              esApartado && !modificando ? 'col-span-4 xl:col-span-4' : 'col-span-6',
+              esApartado && modificando && 'xl:col-span-6',
+              !esApartado && 'xl:col-span-9',
+            )}
+          >
             <Campo
               etiqueta="Observación"
               placeholder="Ej.: no llevó el gorrito"

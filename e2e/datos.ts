@@ -14,6 +14,7 @@ type Registro = {
   valorRecibido: number;
   fechaAlquiler: string;
   estadoDocumento: 'GUARDADO' | 'RETIRADO';
+  esApartado: boolean;
 };
 
 async function conCliente<T>(fn: (c: Client) => Promise<T>): Promise<T> {
@@ -37,14 +38,17 @@ export function sembrarRegistro(datos: Partial<Registro> = {}): Promise<number> 
     valorRecibido: 15,
     fechaAlquiler: '2026-12-08',
     estadoDocumento: 'GUARDADO',
+    esApartado: false,
     ...datos,
   };
   return conCliente(async (c) => {
     const { rows } = await c.query<{ id: number }>(
       `INSERT INTO "Registro" ("ticketAlquiler", "tipoGarantia", "numeroDocumento", "nombreCliente",
          "celular", "descripcionAlquiler", "numeroPrendas", "valorTotal", "valorRecibido",
-         "fechaAlquiler", "estadoDocumento", "createdById", "updatedAt")
-       VALUES ($1, 'CEDULA', $2, $3, '0994166458', $4, $5, $6, $7, $8, $9,
+         "fechaAlquiler", "estadoDocumento", "esApartado", "fechaApartado", "createdById",
+         "updatedAt")
+       VALUES ($1, 'CEDULA', $2, $3, '0994166458', $4, $5, $6, $7, $8, $9, $10,
+         CASE WHEN $10 THEN $8::date END,
          (SELECT id FROM "user" WHERE username = 'ana'), now())
        RETURNING id`,
       [
@@ -57,6 +61,7 @@ export function sembrarRegistro(datos: Partial<Registro> = {}): Promise<number> 
         r.valorRecibido,
         r.fechaAlquiler,
         r.estadoDocumento,
+        r.esApartado,
       ],
     );
     return rows[0]!.id;

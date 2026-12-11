@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { esTicketAlquiler, normalizarTicket } from '@/lib/dominio/ticket';
+import { esTicketAlquiler, esTicketRetiro, normalizarTicket } from '@/lib/dominio/ticket';
 import { parseMonto } from '@/lib/dominio/montos';
 
 export const TIPOS_GARANTIA = [
@@ -44,6 +44,17 @@ const monto = z.union([z.string(), z.number()]).transform((v, ctx) => {
   }
 });
 
+const ticketRetiro = z
+  .string({ error: 'Escribe el ticket R' })
+  .transform(normalizarTicket)
+  .refine(esTicketRetiro, 'Ticket inválido: usa R seguido del número (R007)');
+
+const ticketRetiroOpcional = z
+  .string()
+  .optional()
+  .transform((v) => (v?.trim() ? v : undefined))
+  .pipe(ticketRetiro.optional());
+
 /** Datos de un sticker tal como los escribe el empleado (strings del formulario). */
 export const esquemaNuevoRegistro = z
   .object({
@@ -68,6 +79,7 @@ export const esquemaNuevoRegistro = z
     fechaDevolucionAcordada: fechaOpcional,
     esApartado: z.coerce.boolean().default(false),
     fechaApartado: fechaOpcional,
+    ticketRetiro: ticketRetiroOpcional,
     observacion: textoOpcional,
   })
   .superRefine((d, ctx) => {
@@ -92,7 +104,34 @@ export const esquemaNuevoRegistro = z
         message: 'Escribe la fecha del apartado',
       });
     }
+    if (d.ticketRetiro && !d.esApartado) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ticketRetiro'],
+        message: 'El ticket R solo se anota en apartados',
+      });
+    }
   });
 
 export type NuevoRegistroEntrada = z.input<typeof esquemaNuevoRegistro>;
 export type NuevoRegistro = z.output<typeof esquemaNuevoRegistro>;
+
+/** El cliente que apartó vuelve, toma su ticket R y se lleva el disfraz. */
+export const esquemaPasarARetiro = z
+  .object({
+    ticketRetiro,
+    tipoGarantia: z.enum(TIPOS_GARANTIA, { error: 'Elige el tipo de garantía' }).optional(),
+    numeroDocumento: textoOpcional,
+  })
+  .superRefine((d, ctx) => {
+    if (d.tipoGarantia && d.tipoGarantia !== 'NINGUNO' && !d.numeroDocumento) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['numeroDocumento'],
+        message: 'Escribe el número del documento',
+      });
+    }
+  })
+  .transform((d) => (d.tipoGarantia ? d : { ticketRetiro: d.ticketRetiro }));
+
+export type PasarARetiroEntrada = z.input<typeof esquemaPasarARetiro>;

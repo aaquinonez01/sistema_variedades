@@ -25,6 +25,10 @@ function describir(e: FichaRegistro['bitacora'][number]): string {
       return 'Registró el sticker';
     case 'COBRAR':
       return `Cobró ${formatearMonto(Number(e.cambios.despues.cobrado ?? 0))}`;
+    case 'PASAR_A_RETIRO':
+      return `Pasó a Retiro con el ticket ${String(e.cambios.despues.ticketRetiro ?? '')}${
+        e.cambios.despues.tipoGarantia ? ' y actualizó la garantía' : ''
+      }`;
     case 'MARCAR_RETIRADO':
       return 'Entregó el documento al cliente';
     case 'MODIFICAR':

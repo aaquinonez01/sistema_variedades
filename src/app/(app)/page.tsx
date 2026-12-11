@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckCircle2,
   FilePlus2,
+  PackageCheck,
   PencilLine,
   Search,
   Wallet,
@@ -124,6 +125,11 @@ const ICONO_ACCION: Record<string, { icono: LucideIcon; clase: string; texto: st
     texto: 'Entregó el documento de',
   },
   MODIFICAR: { icono: PencilLine, clase: 'bg-papel-hondo text-tinta-suave', texto: 'Modificó' },
+  PASAR_A_RETIRO: {
+    icono: PackageCheck,
+    clase: 'bg-guardado-suave text-guardado',
+    texto: 'Pasó a Retiro',
+  },
 };
 
 function Movimientos({ movimientos }: { movimientos: Resumen['movimientos'] }) {
