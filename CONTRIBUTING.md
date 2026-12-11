@@ -2,14 +2,14 @@
 
 ## Ramas
 
-| Rama | Para qué | Nace de | Se fusiona en |
-|---|---|---|---|
-| `main` | Producción. Siempre desplegable. | — | — |
-| `develop` | Pruebas (`pruebas.<dominio>`). | `main` | `main` al cerrar una entrega |
-| `chore/RT-<n>-<desc>` | Requisitos técnicos (infra, configuración, base) | `develop` | `develop` |
-| `feat/HU-<n>-<desc>` | Historias de usuario | `develop` | `develop` |
-| `fix/HU-<n>-<desc>` | Correcciones detectadas en pruebas | `develop` | `develop` |
-| `hotfix/<desc>` | Urgencias en producción | `main` | `main` y `develop` |
+| Rama                  | Para qué                                         | Nace de   | Se fusiona en                |
+| --------------------- | ------------------------------------------------ | --------- | ---------------------------- |
+| `main`                | Producción. Siempre desplegable.                 | —         | —                            |
+| `develop`             | Pruebas (`pruebas.<dominio>`).                   | `main`    | `main` al cerrar una entrega |
+| `chore/RT-<n>-<desc>` | Requisitos técnicos (infra, configuración, base) | `develop` | `develop`                    |
+| `feat/HU-<n>-<desc>`  | Historias de usuario                             | `develop` | `develop`                    |
+| `fix/HU-<n>-<desc>`   | Correcciones detectadas en pruebas               | `develop` | `develop`                    |
+| `hotfix/<desc>`       | Urgencias en producción                          | `main`    | `main` y `develop`           |
 
 - Nombres en minúscula y kebab-case: `feat/HU-7-buscar-por-ticket`.
 - Una rama = un propósito, vida corta (pocos días).

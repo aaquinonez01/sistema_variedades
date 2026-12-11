@@ -1,0 +1,8 @@
+node_modules
+.next
+coverage
+package-lock.json
+prisma/migrations
+.superpowers
+docs
+.next-e2e

@@ -19,3 +19,7 @@ Thumbs.db
 *.log
 # espacio de trabajo de agentes
 .superpowers/
+
+/src/generated/prisma
+.next-e2e/
+.next-prod/

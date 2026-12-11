@@ -1,0 +1,23 @@
+# HTTPS automático (Let's Encrypt). Con DOMINIO=localhost usa un certificado local.
+(seguridad) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+}
+
+{$DOMINIO} {
+	import seguridad
+	reverse_proxy app-prod:3000
+}
+
+pruebas.{$DOMINIO} {
+	import seguridad
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy app-dev:3000
+}

@@ -1,0 +1,125 @@
+@import 'tailwindcss';
+
+/* Pantallas con altura de sobra (monitor del local): formularios con más aire. */
+@custom-variant alto (@media (min-height: 820px));
+
+/*
+ * Sistema de diseño — Registro de Garantías · Variedades Alejandra
+ * Colores oficiales del logo: azul marino, celeste y rojo sobre beige.
+ * Superficies blancas sobre beige claro, barra lateral azul marino, acciones en azul de marca.
+ * El color de estado solo comunica estado:
+ *   ámbar = documento guardado · verde = retirado · rojo = saldo pendiente.
+ */
+@theme {
+  --font-titulo: var(--fuente-titulo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--fuente-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--fuente-mono), ui-monospace, monospace;
+
+  --color-papel: #f5f1ec;
+  --color-papel-hondo: #ece5dd;
+  --color-superficie: #ffffff;
+  --color-tinta: #0b2438;
+  --color-tinta-suave: #3e5468;
+  --color-tinta-tenue: #687a8b;
+  --color-borde: #e5ded5;
+  --color-borde-fuerte: #cfc6bb;
+
+  /* Identidad Variedades Alejandra (tomada del logo) */
+  --color-lateral: #0e2a47;
+  --color-lateral-hondo: #0b2438;
+  --color-celeste: #4197d0;
+  --color-rojo-marca: #9b0b24;
+  --color-rojo-claro: #c92d38;
+
+  --color-marca: #1f5f99;
+  --color-marca-hondo: #0e2a47;
+  --color-marca-suave: #e8f2fa;
+
+  --color-guardado: #b45309;
+  --color-guardado-suave: #fef3c7;
+  --color-retirado: #15803d;
+  --color-retirado-suave: #dcfce7;
+  --color-saldo: #c92d38;
+  --color-saldo-suave: #fde8e9;
+
+  --radius-ticket: 14px;
+  --shadow-suave: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-ticket: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 12px -6px rgb(15 23 42 / 0.08);
+  --shadow-flotante: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -12px rgb(15 23 42 / 0.18);
+  --shadow-elevado: 0 2px 4px rgb(15 23 42 / 0.06), 0 24px 48px -16px rgb(15 23 42 / 0.25);
+  --shadow-boton: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(15 23 42 / 0.2);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-papel);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-titulo);
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-celeste);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: #d6e9f7;
+  }
+}
+
+/* Calendario (react-day-picker) con los tokens del sistema */
+.rdp-root {
+  --rdp-accent-color: var(--color-marca);
+  --rdp-accent-background-color: var(--color-marca-suave);
+  --rdp-day-height: 36px;
+  --rdp-day-width: 36px;
+  --rdp-day_button-height: 34px;
+  --rdp-day_button-width: 34px;
+  --rdp-day_button-border-radius: 8px;
+  --rdp-selected-border: 0;
+  --rdp-today-color: var(--color-marca);
+  font-size: 14px;
+}
+.rdp-root .rdp-selected .rdp-day_button {
+  background: var(--color-marca);
+  color: white;
+  font-weight: 600;
+}
+.rdp-root .rdp-day_button:hover:not([disabled]) {
+  background: var(--color-papel-hondo);
+}
+.rdp-root .rdp-selected .rdp-day_button:hover {
+  background: var(--color-marca-hondo);
+}
+.rdp-root .rdp-caption_label {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.rdp-root .rdp-weekday {
+  color: var(--color-tinta-tenue);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Franja tricolor de la marca (celeste · marino · rojo) */
+.franja-marca {
+  background: linear-gradient(
+    90deg,
+    var(--color-celeste) 0 33.3%,
+    var(--color-lateral) 33.3% 66.6%,
+    var(--color-rojo-claro) 66.6% 100%
+  );
+}
