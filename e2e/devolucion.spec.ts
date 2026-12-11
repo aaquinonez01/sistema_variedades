@@ -38,8 +38,19 @@ test.describe('Ficha y devolución', () => {
     await expect(page.getByTestId('historial')).toContainText('Luis Peña');
   });
 
-  test('modifica un dato y queda en el historial', async ({ page }) => {
+  test('devolución no ve Modificar ni puede entrar a la pantalla', async ({ page }) => {
     await entrarComo(page, 'devolucion');
+    await page.goto(`/registros/${id}`);
+    await expect(page.getByTestId('cabecera')).toContainText('A045');
+    await expect(page.getByRole('link', { name: 'Modificar' })).toHaveCount(0);
+    await page.goto(`/registros/${id}/modificar`);
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'No tienes permiso para modificar este registro',
+    );
+  });
+
+  test('el administrador modifica un dato y queda en el historial', async ({ page }) => {
+    await entrarComo(page, 'admin');
     await page.goto(`/registros/${id}`);
     await page.getByRole('link', { name: 'Modificar' }).click();
     await page.getByLabel('Nombre del cliente').fill('Jean P. Vivanco');

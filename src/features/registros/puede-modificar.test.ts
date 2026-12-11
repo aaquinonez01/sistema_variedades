@@ -5,9 +5,12 @@ const ahora = new Date('2026-12-09T20:00:00Z'); // 15:00 en Ecuador
 const registro = { createdById: 'ana', createdAt: new Date('2026-12-09T14:00:00Z') };
 
 describe('puedeModificar', () => {
-  it('devolución y administrador pueden modificar cualquier registro', () => {
-    expect(puedeModificar({ id: 'luis', rol: 'DEVOLUCION' }, registro, ahora)).toBe(true);
+  it('el administrador puede modificar cualquier registro', () => {
     expect(puedeModificar({ id: 'x', rol: 'ADMIN' }, registro, ahora)).toBe(true);
+  });
+
+  it('devolución no modifica datos: solo cobra y entrega', () => {
+    expect(puedeModificar({ id: 'luis', rol: 'DEVOLUCION' }, registro, ahora)).toBe(false);
   });
 
   it('alquiler solo corrige lo que cargó él mismo hoy', () => {

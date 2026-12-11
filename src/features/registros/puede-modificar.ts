@@ -2,8 +2,8 @@ import { hoyEnEcuador } from '@/lib/fecha';
 import { puede, type Rol } from '@/lib/permisos';
 
 /**
- * Devolución y administración modifican cualquier registro; el empleado de alquiler solo
- * corrige lo que él mismo cargó hoy (spec §6.3: errores al pasar los stickers).
+ * El administrador modifica cualquier registro; el empleado de alquiler solo corrige lo que
+ * él mismo cargó hoy (errores al pasar los stickers). Devolución no modifica datos.
  */
 export function puedeModificar(
   usuario: { id: string; rol: Rol },

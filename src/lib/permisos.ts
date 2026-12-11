@@ -17,9 +17,9 @@ export type Accion =
 // Spec §6.3. El administrador puede todo.
 const permisosPorRol: Record<Exclude<Rol, 'ADMIN'>, ReadonlySet<Accion>> = {
   ALQUILER: new Set(['crearRegistro', 'buscar', 'pasarARetiro', 'corregirPropioDelDia']),
+  // Devolución no corrige datos (decisión del 11/12/2026): solo cobra, cambia garantía y entrega.
   DEVOLUCION: new Set([
     'buscar',
-    'modificarRegistro',
     'cobrarSaldo',
     'cambiarGarantia',
     'marcarRetirado',

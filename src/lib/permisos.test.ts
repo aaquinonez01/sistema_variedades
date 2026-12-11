@@ -18,7 +18,7 @@ const casos: [Rol, Accion, boolean][] = [
   ['DEVOLUCION', 'buscar', true],
   ['DEVOLUCION', 'pasarARetiro', false],
   ['DEVOLUCION', 'corregirPropioDelDia', false],
-  ['DEVOLUCION', 'modificarRegistro', true],
+  ['DEVOLUCION', 'modificarRegistro', false],
   ['DEVOLUCION', 'cobrarSaldo', true],
   ['DEVOLUCION', 'cambiarGarantia', true],
   ['DEVOLUCION', 'marcarRetirado', true],

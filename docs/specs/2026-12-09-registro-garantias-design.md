@@ -150,7 +150,8 @@ Apartado:          ALQUILER/GUARDADO ─(ticket R)─► RETIRO/GUARDADO ─► 
 | Buscar | ✔ | ✔ | ✔ |
 | Pasar a Retiro (anotar ticket R) | ✔ | | ✔ |
 | Corregir registros que él mismo creó el mismo día | ✔ | | ✔ |
-| Modificar datos, cobrar saldo, cambiar garantía | | ✔ | ✔ |
+| Modificar datos | | | ✔ |
+| Cobrar saldo, cambiar garantía | | ✔ | ✔ |
 | Marcar documento Retirado | | ✔ | ✔ |
 | Eliminar (lógico) | | | ✔ |
 | Reportes (por estado, vencidos) | | | ✔ |

@@ -41,7 +41,7 @@ Copia de trabajo del documento entregado al cliente ("Registro_de_Garantias_Hist
   - La fecha del retiro se guarda sola.
 
 ## Modificar
-- **HU-14 Corregir o actualizar datos.** Como empleado de devolución, quiero buscar un registro y cambiar sus datos.
+- **HU-14 Corregir o actualizar datos.** Como administrador, quiero buscar un registro y cambiar sus datos. (Decisión del 11/12/2026: el empleado de devolución ya no modifica datos; solo cobra y entrega.)
   - Tras buscar aparece Modificar.
   - El identificador propio no se puede cambiar.
 - **HU-15 Cambiar el documento de garantía.** Como empleado de devolución, quiero cambiar el tipo de documento cuando el cliente deja uno y se lleva otro.
