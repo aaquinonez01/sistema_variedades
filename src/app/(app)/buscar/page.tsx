@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { Boton } from '@/components/ui/boton';
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina';
-import { buscarRegistros, ultimosRegistros } from '@/features/registros/buscar';
-import { ResultadoRegistro } from '@/features/registros/componentes/resultado-registro';
+import { Paginacion } from '@/components/ui/paginacion';
+import { paginaDeRegistros } from '@/features/registros/buscar';
+import { TablaRegistros } from '@/features/registros/componentes/tabla-registros';
 import { puede } from '@/lib/permisos';
 import { usuarioActualORedirigir } from '@/lib/sesion';
 
@@ -113,11 +114,26 @@ async function Resultados({ searchParams }: { searchParams: Parametros }) {
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(texto(p.fecha)) ? texto(p.fecha) : '';
   const estado = leerEstado(texto(p.estado));
 
-  if (!q) {
-    const ultimos = await ultimosRegistros({ fecha: fecha || undefined, estado });
-    return (
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+  const pagina = Number(texto(p.pagina)) || 1;
+  const r = await paginaDeRegistros(q, { fecha: fecha || undefined, estado, pagina });
+  const enlace = (n: number) =>
+    `/buscar?${new URLSearchParams({
+      ...(q && { q }),
+      ...(fecha && { fecha }),
+      ...(estado && { estado }),
+      ...(n > 1 && { pagina: String(n) }),
+    })}`;
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {q ? (
+          <p className="text-tinta-suave text-sm">
+            <span className="text-tinta font-semibold">{r.total}</span>{' '}
+            {r.total === 1 ? 'resultado' : 'resultados'} para “{q}” · {r.guardados} con documento
+            guardado
+          </p>
+        ) : (
           <div>
             <h2 className="font-semibold">Últimos registros cargados</h2>
             <p className="text-tinta-suave text-sm">
@@ -126,55 +142,34 @@ async function Resultados({ searchParams }: { searchParams: Parametros }) {
               tildes.
             </p>
           </div>
-          <Filtros q="" fecha={fecha} estado={estado} />
-        </div>
-        {ultimos.length === 0 ? (
-          <div className="bg-superficie border-borde/70 flex flex-col items-center rounded-2xl border px-6 py-12 text-center">
-            <SearchX aria-hidden className="text-tinta-tenue size-10" />
-            <p className="mt-3 font-semibold">Todavía no hay registros</p>
-          </div>
-        ) : (
-          <ul data-testid="ultimos-registros" className="space-y-3">
-            {ultimos.map((r) => (
-              <li key={r.id}>
-                <ResultadoRegistro r={r} />
-              </li>
-            ))}
-          </ul>
         )}
-      </section>
-    );
-  }
-
-  const resultados = await buscarRegistros(q, { fecha: fecha || undefined, estado });
-  const guardados = resultados.filter((r) => r.estadoDocumento === 'GUARDADO').length;
-
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-tinta-suave text-sm">
-          <span className="text-tinta font-semibold">{resultados.length}</span>{' '}
-          {resultados.length === 1 ? 'resultado' : 'resultados'} para “{q}” · {guardados} con
-          documento guardado
-        </p>
         <Filtros q={q} fecha={fecha} estado={estado} />
       </div>
-      {resultados.length === 0 ? (
+      {r.total === 0 ? (
         <div className="bg-superficie border-borde/70 flex flex-col items-center rounded-2xl border px-6 py-12 text-center">
           <SearchX aria-hidden className="text-tinta-tenue size-10" />
-          <p className="mt-3 font-semibold">No hay registros para “{q}”</p>
-          <p className="text-tinta-suave mt-1 text-sm">
-            Revisa el número del ticket o prueba con el nombre o la cédula.
-          </p>
+          {q ? (
+            <>
+              <p className="mt-3 font-semibold">No hay registros para “{q}”</p>
+              <p className="text-tinta-suave mt-1 text-sm">
+                Revisa el número del ticket o prueba con el nombre o la cédula.
+              </p>
+            </>
+          ) : (
+            <p className="mt-3 font-semibold">Todavía no hay registros</p>
+          )}
         </div>
       ) : (
-        <ul className="space-y-3">
-          {resultados.map((r) => (
-            <li key={r.id}>
-              <ResultadoRegistro r={r} />
-            </li>
-          ))}
-        </ul>
+        <div className="bg-superficie border-borde/70 shadow-suave overflow-hidden rounded-2xl border">
+          <TablaRegistros filas={r.filas} testId={q ? 'resultados' : 'ultimos-registros'} />
+          <Paginacion
+            pagina={r.pagina}
+            paginas={r.paginas}
+            total={r.total}
+            porPagina={r.porPagina}
+            enlace={enlace}
+          />
+        </div>
       )}
     </section>
   );

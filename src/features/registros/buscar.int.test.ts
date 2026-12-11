@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { limpiarBase, prismaPrueba as db } from '@/test/db';
-import { buscarRegistros, ultimosRegistros } from './buscar';
+import { buscarRegistros, paginaDeRegistros, ultimosRegistros } from './buscar';
 import { crearRegistro } from './crear-registro';
 import { esquemaNuevoRegistro } from './esquemas';
 
@@ -130,5 +130,47 @@ describe('ultimosRegistros', () => {
     const r = await crearRegistro(sticker({}), 'u1', db);
     await db.registro.update({ where: { id: r.id }, data: { deletedAt: new Date() } });
     expect(await ultimosRegistros({}, db)).toEqual([]);
+  });
+});
+
+describe('paginaDeRegistros', () => {
+  async function cargarTres() {
+    for (const [t, n] of [
+      ['A001', 'Uno'],
+      ['A002', 'Dos'],
+      ['A003', 'Tres'],
+    ]) {
+      await crearRegistro(sticker({ ticketAlquiler: t, nombreCliente: n }), 'u1', db);
+    }
+  }
+
+  it('sin búsqueda pagina los últimos cargados y cuenta el total', async () => {
+    await cargarTres();
+    const p1 = await paginaDeRegistros('', { porPagina: 2 }, db);
+    expect(p1).toMatchObject({ total: 3, guardados: 3, pagina: 1, paginas: 2, porPagina: 2 });
+    expect(p1.filas.map((r) => r.nombreCliente)).toEqual(['Tres', 'Dos']);
+    const p2 = await paginaDeRegistros('', { porPagina: 2, pagina: 2 }, db);
+    expect(p2.filas.map((r) => r.nombreCliente)).toEqual(['Uno']);
+  });
+
+  it('una página fuera de rango muestra la última', async () => {
+    await cargarTres();
+    const p = await paginaDeRegistros('', { porPagina: 2, pagina: 99 }, db);
+    expect(p.pagina).toBe(2);
+    expect(p.filas).toHaveLength(1);
+  });
+
+  it('con búsqueda pagina solo lo que coincide', async () => {
+    await cargarTres();
+    await crearRegistro(sticker({ ticketAlquiler: 'A004', nombreCliente: 'Otra' }), 'u1', db);
+    const p = await paginaDeRegistros('jose', { porPagina: 10 }, db);
+    expect(p.total).toBe(0);
+    const t = await paginaDeRegistros('a2', { porPagina: 10 }, db);
+    expect(t.filas.map((r) => r.nombreCliente)).toEqual(['Dos']);
+  });
+
+  it('sin resultados devuelve una sola página vacía', async () => {
+    const p = await paginaDeRegistros('', {}, db);
+    expect(p).toMatchObject({ total: 0, pagina: 1, paginas: 1, filas: [] });
   });
 });

@@ -40,7 +40,7 @@ test.describe('Buscar', () => {
     await expect(resultados.first()).toContainText('A045');
     await expect(resultados.first()).toContainText('Guardado');
     await expect(resultados.first()).toContainText('$10.00');
-    await expect(resultados.first()).toContainText('Grupo 1–50');
+    await expect(resultados.first()).toContainText('1–50');
   });
 
   test('encuentra por ticket escrito en minúscula y por cédula', async ({ page }) => {
@@ -57,5 +57,22 @@ test.describe('Buscar', () => {
     await entrarComo(page, 'devolucion');
     await page.goto('/buscar?q=zzz');
     await expect(page.getByText('No hay registros para “zzz”')).toBeVisible();
+  });
+
+  test('pagina de 15 en 15', async ({ page }) => {
+    for (let n = 47; n <= 60; n++) {
+      await sembrarRegistro({ ticketAlquiler: `A0${n}`, nombreCliente: `Cliente ${n}` });
+    }
+    await entrarComo(page, 'devolucion');
+    await page.goto('/buscar');
+    const filas = page.getByTestId('ultimos-registros').getByTestId('resultado');
+    await expect(filas).toHaveCount(15);
+    await expect(page.getByRole('navigation', { name: 'Paginación' })).toContainText(
+      'Mostrando 1–15 de 16',
+    );
+    await page.getByRole('link', { name: 'Página siguiente' }).click();
+    await expect(page).toHaveURL(/pagina=2/);
+    await expect(filas).toHaveCount(1);
+    await expect(filas.first()).toContainText('José Pérez');
   });
 });
