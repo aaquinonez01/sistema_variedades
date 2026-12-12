@@ -24,8 +24,8 @@ export function FormularioLogin({ aviso }: { aviso?: string }) {
         setError('Usuario o contraseña incorrectos');
         return;
       }
+      // El panel nunca se cargó sin sesión, así que llega fresco: no hace falta refresh().
       router.replace('/');
-      router.refresh();
     });
   }
 
