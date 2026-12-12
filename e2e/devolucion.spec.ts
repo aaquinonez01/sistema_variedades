@@ -38,15 +38,17 @@ test.describe('Ficha y devolución', () => {
     await expect(page.getByTestId('historial')).toContainText('Luis Peña');
   });
 
-  test('devolución no ve Modificar ni puede entrar a la pantalla', async ({ page }) => {
+  test('devolución cambia el documento que dejó el cliente y queda en el historial', async ({
+    page,
+  }) => {
     await entrarComo(page, 'devolucion');
     await page.goto(`/registros/${id}`);
-    await expect(page.getByTestId('cabecera')).toContainText('A045');
-    await expect(page.getByRole('link', { name: 'Modificar' })).toHaveCount(0);
-    await page.goto(`/registros/${id}/modificar`);
-    await expect(page.getByRole('main').getByRole('alert')).toContainText(
-      'No tienes permiso para modificar este registro',
-    );
+    await page.getByRole('link', { name: 'Modificar' }).click();
+    await page.getByLabel('N.º de documento').fill('1712345678');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page).toHaveURL(new RegExp(`/registros/${id}$`));
+    await expect(page.getByTestId('devolver-al-cliente')).toContainText('1712345678');
+    await expect(page.getByTestId('historial')).toContainText('Modificó n.º de documento');
   });
 
   test('el administrador modifica un dato y queda en el historial', async ({ page }) => {

@@ -100,13 +100,62 @@ describe('ticket R en el sticker', () => {
   });
 });
 
+describe('garantía en dinero', () => {
+  it('pide el monto y no el número de documento', () => {
+    expect(errores({ ...valido, tipoGarantia: 'DINERO', numeroDocumento: '' })).toEqual([
+      'Escribe cuánto dinero dejó',
+    ]);
+  });
+
+  it('deja en blanco el dato que no corresponde al tipo de garantía', () => {
+    const dinero = esquemaNuevoRegistro.parse({
+      ...valido,
+      tipoGarantia: 'DINERO',
+      montoGarantia: '20,50',
+    });
+    expect(dinero).toMatchObject({ montoGarantia: 20.5, numeroDocumento: undefined });
+    const cedula = esquemaNuevoRegistro.parse({ ...valido, montoGarantia: '20' });
+    expect(cedula.montoGarantia).toBeUndefined();
+  });
+});
+
+describe('fecha de alquiler', () => {
+  it('es obligatoria en un alquiler normal', () => {
+    expect(errores({ ...valido, fechaAlquiler: '' })).toContain('Escribe la fecha de alquiler');
+  });
+
+  it('un apartado sin retirar no la necesita', () => {
+    expect(
+      errores({ ...valido, fechaAlquiler: '', esApartado: true, fechaApartado: '2026-12-01' }),
+    ).toEqual([]);
+  });
+});
+
 describe('esquemaPasarARetiro', () => {
+  it('pide la fecha de alquiler', () => {
+    expect(esquemaPasarARetiro.safeParse({ ticketRetiro: 'R1' }).success).toBe(false);
+  });
+
+  it('el pago es opcional: vacío o cero es no pagar; si viene, se interpreta el monto', () => {
+    const base = { ticketRetiro: 'R1', fechaAlquiler: '2026-12-12' };
+    expect(esquemaPasarARetiro.parse({ ...base, pago: '' }).pago).toBeUndefined();
+    expect(esquemaPasarARetiro.parse({ ...base, pago: '0' }).pago).toBeUndefined();
+    expect(esquemaPasarARetiro.parse({ ...base, pago: '25,50' }).pago).toBe(25.5);
+    expect(esquemaPasarARetiro.safeParse({ ...base, pago: 'abc' }).success).toBe(false);
+  });
+
   it('normaliza el ticket y deja la garantía opcional', () => {
-    expect(esquemaPasarARetiro.parse({ ticketRetiro: 'r12' })).toEqual({ ticketRetiro: 'R012' });
+    expect(esquemaPasarARetiro.parse({ ticketRetiro: 'r12', fechaAlquiler: '2026-12-12' })).toEqual(
+      { ticketRetiro: 'R012', fechaAlquiler: '2026-12-12' },
+    );
   });
 
   it('si cambia la garantía a un documento, pide el número', () => {
-    const r = esquemaPasarARetiro.safeParse({ ticketRetiro: 'R1', tipoGarantia: 'CEDULA' });
+    const r = esquemaPasarARetiro.safeParse({
+      ticketRetiro: 'R1',
+      fechaAlquiler: '2026-12-12',
+      tipoGarantia: 'CEDULA',
+    });
     expect(r.success).toBe(false);
     expect(r.error?.issues[0]?.message).toBe('Escribe el número del documento');
   });

@@ -12,13 +12,17 @@ export async function crearRegistro(
 ): Promise<{ id: number; ticketAlquiler: string }> {
   try {
     return await db.$transaction(async (tx) => {
+      // Un apartado que aún no se retira no tiene fecha de alquiler ni devolución:
+      // se fijan el día que el cliente vuelve con su ticket R.
+      const pendiente = datos.esApartado && !datos.ticketRetiro;
       const registro = await tx.registro.create({
         data: {
           ...datos,
-          fechaAlquiler: aFechaSql(datos.fechaAlquiler),
-          fechaDevolucionAcordada: datos.fechaDevolucionAcordada
-            ? aFechaSql(datos.fechaDevolucionAcordada)
-            : null,
+          fechaAlquiler: !pendiente && datos.fechaAlquiler ? aFechaSql(datos.fechaAlquiler) : null,
+          fechaDevolucionAcordada:
+            !pendiente && datos.fechaDevolucionAcordada
+              ? aFechaSql(datos.fechaDevolucionAcordada)
+              : null,
           fechaApartado: datos.fechaApartado ? aFechaSql(datos.fechaApartado) : null,
           // Un apartado que ya trae ticket R se cargó después de que el cliente retiró el disfraz.
           ...(datos.ticketRetiro && { etapa: 'RETIRO' as const, fechaRetiroDisfraz: new Date() }),
@@ -30,7 +34,9 @@ export async function crearRegistro(
         registroId: registro.id,
         usuarioId,
         accion: 'CREAR',
-        despues: datos,
+        despues: pendiente
+          ? { ...datos, fechaAlquiler: undefined, fechaDevolucionAcordada: undefined }
+          : datos,
       });
       return registro;
     });

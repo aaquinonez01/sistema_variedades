@@ -5,21 +5,23 @@ export type Accion =
   | 'crearRegistro'
   | 'buscar'
   | 'pasarARetiro'
-  | 'corregirPropioDelDia'
   | 'modificarRegistro'
   | 'cobrarSaldo'
   | 'cambiarGarantia'
   | 'marcarRetirado'
   | 'eliminarRegistro'
   | 'verReportes'
-  | 'gestionarUsuarios';
+  | 'gestionarUsuarios'
+  | 'verAuditoria';
 
 // Spec §6.3. El administrador puede todo.
 const permisosPorRol: Record<Exclude<Rol, 'ADMIN'>, ReadonlySet<Accion>> = {
-  ALQUILER: new Set(['crearRegistro', 'buscar', 'pasarARetiro', 'corregirPropioDelDia']),
-  // Devolución no corrige datos (decisión del 11/12/2026): solo cobra, cambia garantía y entrega.
+  // Ambos corrigen stickers con el documento guardado (decisión del 12/12/2026: errores al
+  // escribir, o el cliente que pide su cédula y deja otra garantía). Ver puedeModificar.
+  ALQUILER: new Set(['crearRegistro', 'buscar', 'pasarARetiro', 'modificarRegistro']),
   DEVOLUCION: new Set([
     'buscar',
+    'modificarRegistro',
     'cobrarSaldo',
     'cambiarGarantia',
     'marcarRetirado',

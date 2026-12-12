@@ -30,6 +30,7 @@ const detalleGarantia: Record<(typeof TIPOS_GARANTIA)[number], string> = {
   LICENCIA: 'Licencia de conducir',
   CERT_VOTACION: 'Certificado de votación',
   PASAPORTE: 'Pasaporte vigente',
+  DINERO: 'Se le devuelve al final',
   NINGUNO: 'Se anota en observación',
 };
 const opcionesGarantia = TIPOS_GARANTIA.map((t) => ({
@@ -43,6 +44,7 @@ function valoresIniciales(ticket: string, hoy: string): NuevoRegistroEntrada {
     ticketAlquiler: ticket,
     tipoGarantia: 'CEDULA',
     numeroDocumento: '',
+    montoGarantia: '',
     nombreCliente: '',
     celular: '',
     descripcionAlquiler: '',
@@ -57,6 +59,19 @@ function valoresIniciales(ticket: string, hoy: string): NuevoRegistroEntrada {
     observacion: '',
   };
 }
+
+/** Columnas (de 12) que quedan para la observación en la última fila; poco espacio = fila propia. */
+const ANCHO_OBSERVACION: Record<number, string> = {
+  4: 'xl:col-span-4',
+  5: 'xl:col-span-5',
+  6: 'xl:col-span-6',
+  7: 'xl:col-span-7',
+  8: 'xl:col-span-8',
+  9: 'xl:col-span-9',
+  10: 'xl:col-span-10',
+  11: 'xl:col-span-11',
+  12: 'xl:col-span-12',
+};
 
 function montoSeguro(valor: unknown): number | null {
   try {
@@ -73,6 +88,8 @@ type Props =
       registroId: number;
       valores: NuevoRegistroEntrada;
       version: string;
+      /** El apartado ya pasó a Retiro: tiene fecha de alquiler y devolución. */
+      retirado: boolean;
       hoy: string;
     };
 
@@ -106,6 +123,17 @@ export function FormularioSticker(props: Props) {
   const recibido = montoSeguro(watch('valorRecibido')) ?? 0;
   const saldo = total === null ? null : calcularSaldo(total, recibido);
   const esApartado = Boolean(watch('esApartado'));
+  const ticketRetiroEscrito = Boolean(String(watch('ticketRetiro') ?? '').trim());
+  // Un apartado no tiene fecha de alquiler ni devolución hasta que el cliente lo retira.
+  const mostrarFechasAlquiler = !esApartado || (modificando ? props.retirado : ticketRetiroEscrito);
+  const columnasUsadas =
+    6 + // valor total, recibido y saldo
+    3 + // interruptor de apartado
+    (esApartado ? 3 : 0) +
+    (esApartado && !modificando ? 3 : 0) +
+    (mostrarFechasAlquiler ? 6 : 0);
+  const libres = 12 - (columnasUsadas % 12);
+  const anchoObservacion = libres >= 4 ? libres : 12;
 
   function limpiar(siguiente = getValues('ticketAlquiler')) {
     reset(valoresIniciales(siguiente, hoy));
@@ -150,6 +178,7 @@ export function FormularioSticker(props: Props) {
   const ticket = watch('ticketAlquiler');
   const tipoGarantia = watch('tipoGarantia');
   const documento = watch('numeroDocumento');
+  const montoGarantia = montoSeguro(watch('montoGarantia'));
   const descripcion = watch('descripcionAlquiler');
   const prendas = watch('numeroPrendas');
 
@@ -188,13 +217,28 @@ export function FormularioSticker(props: Props) {
             />
           </div>
           <div className="col-span-2 xl:col-span-3">
-            <Campo
-              etiqueta="N.º de documento"
-              inputMode="numeric"
-              className="font-mono"
-              error={e.numeroDocumento?.message}
-              {...register('numeroDocumento')}
-            />
+            {tipoGarantia === 'DINERO' ? (
+              <Campo
+                key="montoGarantia"
+                etiqueta="Dinero que dejó"
+                inputMode="decimal"
+                prefijo="$"
+                placeholder="0.00"
+                className="font-mono"
+                error={e.montoGarantia?.message}
+                {...register('montoGarantia')}
+              />
+            ) : (
+              <Campo
+                key="numeroDocumento"
+                etiqueta="N.º de documento"
+                inputMode="numeric"
+                className="font-mono"
+                disabled={tipoGarantia === 'NINGUNO'}
+                error={e.numeroDocumento?.message}
+                {...register('numeroDocumento')}
+              />
+            )}
           </div>
           <div className="col-span-4 xl:col-span-4">
             <Campo
@@ -268,36 +312,6 @@ export function FormularioSticker(props: Props) {
             </span>
           </div>
 
-          <div className="col-span-3 xl:col-span-3">
-            <Controller
-              control={control}
-              name="fechaAlquiler"
-              render={({ field }) => (
-                <CampoFecha
-                  etiqueta="Fecha de alquiler"
-                  value={String(field.value ?? '')}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  error={e.fechaAlquiler?.message}
-                />
-              )}
-            />
-          </div>
-          <div className="col-span-3 xl:col-span-3">
-            <Controller
-              control={control}
-              name="fechaDevolucionAcordada"
-              render={({ field }) => (
-                <CampoFecha
-                  etiqueta="Devolución acordada"
-                  value={String(field.value ?? '')}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  error={e.fechaDevolucionAcordada?.message}
-                />
-              )}
-            />
-          </div>
           <div className="col-span-3 flex items-end pb-2 xl:col-span-3">
             <Controller
               control={control}
@@ -308,9 +322,17 @@ export function FormularioSticker(props: Props) {
                   checked={Boolean(field.value)}
                   onCheckedChange={(v) => {
                     field.onChange(v);
-                    if (!v) {
+                    if (v) {
+                      // El apartado se hace el día que se carga, salvo que se cargue otro día.
+                      if (!getValues('fechaApartado')) {
+                        formulario.setValue('fechaApartado', hoy, { shouldDirty: true });
+                      }
+                    } else {
                       formulario.setValue('fechaApartado', '', { shouldDirty: true });
                       formulario.setValue('ticketRetiro', '', { shouldDirty: true });
+                      if (!getValues('fechaAlquiler')) {
+                        formulario.setValue('fechaAlquiler', hoy, { shouldDirty: true });
+                      }
                     }
                   }}
                 />
@@ -335,7 +357,7 @@ export function FormularioSticker(props: Props) {
             </div>
           ) : null}
           {esApartado && !modificando ? (
-            <div className="col-span-2 xl:col-span-2">
+            <div className="col-span-3 xl:col-span-3">
               <Campo
                 etiqueta="Ticket R"
                 placeholder="Si ya retiró"
@@ -345,13 +367,41 @@ export function FormularioSticker(props: Props) {
               />
             </div>
           ) : null}
-          <div
-            className={clsx(
-              esApartado && !modificando ? 'col-span-4 xl:col-span-4' : 'col-span-6',
-              esApartado && modificando && 'xl:col-span-6',
-              !esApartado && 'xl:col-span-9',
-            )}
-          >
+          {mostrarFechasAlquiler ? (
+            <>
+              <div className="col-span-3 xl:col-span-3">
+                <Controller
+                  control={control}
+                  name="fechaAlquiler"
+                  render={({ field }) => (
+                    <CampoFecha
+                      etiqueta={esApartado ? 'Fecha en que retiró' : 'Fecha de alquiler'}
+                      value={String(field.value ?? '')}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      error={e.fechaAlquiler?.message}
+                    />
+                  )}
+                />
+              </div>
+              <div className="col-span-3 xl:col-span-3">
+                <Controller
+                  control={control}
+                  name="fechaDevolucionAcordada"
+                  render={({ field }) => (
+                    <CampoFecha
+                      etiqueta="Devolución acordada"
+                      value={String(field.value ?? '')}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      error={e.fechaDevolucionAcordada?.message}
+                    />
+                  )}
+                />
+              </div>
+            </>
+          ) : null}
+          <div className={clsx('col-span-6', ANCHO_OBSERVACION[anchoObservacion])}>
             <Campo
               etiqueta="Observación"
               placeholder="Ej.: no llevó el gorrito"
@@ -406,7 +456,13 @@ export function FormularioSticker(props: Props) {
           ticket={String(ticket ?? '')}
           nombre={String(nombre ?? '')}
           garantia={nombreDeGarantia[tipoGarantia as keyof typeof nombreDeGarantia] ?? ''}
-          documento={String(documento ?? '')}
+          documento={
+            tipoGarantia === 'DINERO'
+              ? montoGarantia
+                ? formatearMonto(montoGarantia)
+                : ''
+              : String(documento ?? '')
+          }
           descripcion={String(descripcion ?? '')}
           prendas={String(prendas ?? '')}
           total={total}

@@ -1,12 +1,15 @@
 import type { PrismaClient } from '@/generated/prisma/client';
 import { prisma } from '@/lib/db';
+import { aFechaSql } from '@/lib/fecha';
 import { registrarBitacora } from './bitacora';
+import { cobrarEnTransaccion } from './cobrar-saldo';
 import { ErrorDeNegocio, mensajeTicketDuplicado } from './errores';
 import { esquemaPasarARetiro, type PasarARetiroEntrada } from './esquemas';
 
 /**
  * El cliente que apartó vuelve con su ticket R y se lleva el disfraz: se actualiza el mismo
- * registro (no se crea otro) y, si recién deja su documento, se anota la garantía.
+ * registro (no se crea otro). Ese día queda como fecha de alquiler, se anota la devolución
+ * acordada, la garantía si recién la deja y, si paga, el pago del resto. Todo o nada.
  */
 export async function pasarARetiro(
   id: number,
@@ -16,11 +19,7 @@ export async function pasarARetiro(
 ) {
   const datos = esquemaPasarARetiro.safeParse(entrada);
   if (!datos.success) throw new ErrorDeNegocio(datos.error.issues[0]!.message);
-  const { ticketRetiro, ...garantia } = datos.data as {
-    ticketRetiro: string;
-    tipoGarantia?: string;
-    numeroDocumento?: string;
-  };
+  const { ticketRetiro, fechaAlquiler, fechaDevolucionAcordada, pago, ...garantia } = datos.data;
 
   try {
     return await db.$transaction(async (tx) => {
@@ -32,6 +31,8 @@ export async function pasarARetiro(
           ticketRetiro: true,
           tipoGarantia: true,
           numeroDocumento: true,
+          montoGarantia: true,
+          fechaDevolucionAcordada: true,
         },
       });
       if (!r) throw new ErrorDeNegocio('El registro no existe');
@@ -43,12 +44,18 @@ export async function pasarARetiro(
       }
       const cambioGarantia = garantia.tipoGarantia
         ? {
-            tipoGarantia: garantia.tipoGarantia as typeof r.tipoGarantia,
-            numeroDocumento:
-              garantia.tipoGarantia === 'NINGUNO' ? null : (garantia.numeroDocumento ?? null),
+            tipoGarantia: garantia.tipoGarantia,
+            numeroDocumento: garantia.numeroDocumento ?? null,
+            montoGarantia: garantia.montoGarantia ?? null,
           }
         : {};
       const fechaRetiroDisfraz = new Date();
+      const fechas = {
+        fechaAlquiler: aFechaSql(fechaAlquiler),
+        ...(fechaDevolucionAcordada && {
+          fechaDevolucionAcordada: aFechaSql(fechaDevolucionAcordada),
+        }),
+      };
       // Condicionado: si dos personas lo pasan a la vez, solo una anota su ticket.
       const { count } = await tx.registro.updateMany({
         where: { id, ticketRetiro: null, estadoDocumento: 'GUARDADO', deletedAt: null },
@@ -56,6 +63,7 @@ export async function pasarARetiro(
           ticketRetiro,
           etapa: 'RETIRO',
           fechaRetiroDisfraz,
+          ...fechas,
           ...cambioGarantia,
           updatedById: usuarioId,
         },
@@ -67,14 +75,26 @@ export async function pasarARetiro(
         accion: 'PASAR_A_RETIRO',
         antes: {
           ticketRetiro: null,
+          fechaAlquiler: null,
+          ...(fechaDevolucionAcordada && {
+            fechaDevolucionAcordada: r.fechaDevolucionAcordada?.toISOString().slice(0, 10) ?? null,
+          }),
           ...(garantia.tipoGarantia && {
             tipoGarantia: r.tipoGarantia,
             numeroDocumento: r.numeroDocumento,
+            montoGarantia: r.montoGarantia === null ? null : Number(r.montoGarantia),
           }),
         },
-        despues: { ticketRetiro, fechaRetiroDisfraz, ...cambioGarantia },
+        despues: {
+          ticketRetiro,
+          fechaRetiroDisfraz,
+          fechaAlquiler,
+          ...(fechaDevolucionAcordada && { fechaDevolucionAcordada }),
+          ...cambioGarantia,
+        },
       });
-      return { ticketRetiro };
+      const cobro = pago ? await cobrarEnTransaccion(tx, id, pago, usuarioId, 'RETIRO') : null;
+      return { ticketRetiro, ...(cobro && { saldo: cobro.saldo }) };
     });
   } catch (error) {
     const duplicado = mensajeTicketDuplicado(error, { ticketRetiro });

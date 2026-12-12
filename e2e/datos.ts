@@ -72,6 +72,13 @@ export function borrarRegistros() {
   return conCliente((c) => c.query('TRUNCATE "Bitacora", "Registro" RESTART IDENTITY CASCADE'));
 }
 
+/**
+ * Solo para la base de pruebas: la auditoría no deja borrar a quien tiene movimientos
+ * (en producción un usuario se desactiva, nunca se borra), así que se vacía antes.
+ */
 export function borrarUsuario(usuario: string) {
-  return conCliente((c) => c.query('DELETE FROM "user" WHERE username = $1', [usuario]));
+  return conCliente(async (c) => {
+    await c.query('TRUNCATE "Bitacora"');
+    await c.query('DELETE FROM "user" WHERE username = $1', [usuario]);
+  });
 }

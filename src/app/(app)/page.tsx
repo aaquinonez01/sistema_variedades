@@ -16,6 +16,7 @@ import { Indicador } from '@/components/ui/indicador';
 import { formatearMonto } from '@/components/ui/monto';
 import { Tarjeta } from '@/components/ui/tarjeta';
 import { obtenerResumen, type Resumen } from '@/features/panel/resumen';
+import { describir } from '@/features/registros/componentes/historial';
 import { formatearFechaHora, ZONA_LOCAL } from '@/lib/fecha';
 import { puede } from '@/lib/permisos';
 import { usuarioActualORedirigir } from '@/lib/sesion';
@@ -140,27 +141,37 @@ function Movimientos({ movimientos }: { movimientos: Resumen['movimientos'] }) {
     <ul className="divide-borde/70 -my-2 divide-y">
       {movimientos.map((m) => {
         const a = ICONO_ACCION[m.accion] ?? ICONO_ACCION.MODIFICAR!;
-        const cobrado = m.accion === 'COBRAR' ? Number(m.cambios.despues?.cobrado ?? 0) : null;
         return (
           <li key={m.id}>
             <Link
               href={`/registros/${m.registroId}`}
-              className="hover:bg-papel/60 -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5"
+              title="Ver el recorrido completo"
+              className="group hover:bg-papel/60 -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5"
             >
               <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${a.clase}`}>
                 <a.icono aria-hidden className="size-4" />
               </span>
               <span className="min-w-0 flex-1 text-sm">
-                <span className="font-medium">{m.usuario}</span>{' '}
-                <span className="text-tinta-suave">
-                  {a.texto} {cobrado !== null ? `${formatearMonto(cobrado)} de` : ''}
-                </span>{' '}
-                <span className="font-mono text-xs font-semibold">{m.ticket}</span>{' '}
-                <span className="text-tinta-suave truncate">· {m.cliente}</span>
+                <span className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs font-semibold">{m.ticket}</span>
+                  <span className="truncate font-medium">{m.cliente}</span>
+                </span>
+                <span className="text-tinta-suave block truncate text-xs">
+                  {describir(m)} · {m.usuario}
+                </span>
               </span>
-              <span className="text-tinta-tenue shrink-0 text-xs">
-                {formatearFechaHora(m.fecha)}
+              <span className="flex shrink-0 flex-col items-end gap-0.5">
+                <span className="text-tinta-tenue text-xs">{formatearFechaHora(m.fecha)}</span>
+                {m.cantidad > 1 ? (
+                  <span className="bg-papel-hondo text-tinta-suave rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                    {m.cantidad} movimientos
+                  </span>
+                ) : null}
               </span>
+              <ArrowRight
+                aria-hidden
+                className="text-tinta-tenue size-4 shrink-0 opacity-0 transition group-hover:opacity-100"
+              />
             </Link>
           </li>
         );
@@ -247,7 +258,10 @@ async function Panel() {
           >
             <OcupacionPorGrupo grupos={resumen.porGrupo} />
           </Tarjeta>
-          <Tarjeta titulo="Últimos movimientos" descripcion="Lo más reciente primero">
+          <Tarjeta
+            titulo="Últimos movimientos"
+            descripcion="Un renglón por sticker; entra para ver todo su recorrido"
+          >
             <Movimientos movimientos={resumen.movimientos} />
           </Tarjeta>
         </div>

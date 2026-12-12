@@ -6,13 +6,14 @@ import {
   FilePlus2,
   LayoutDashboard,
   Search,
+  ShieldCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export type ClaveNavegacion = 'panel' | 'cargar' | 'buscar' | 'reportes' | 'usuarios';
+export type ClaveNavegacion = 'panel' | 'cargar' | 'buscar' | 'reportes' | 'usuarios' | 'auditoria';
 
 const ITEMS: Record<
   ClaveNavegacion,
@@ -23,6 +24,7 @@ const ITEMS: Record<
   buscar: { texto: 'Buscar', href: '/buscar', icono: Search, atajo: '/' },
   reportes: { texto: 'Reportes', href: '#', icono: BarChart3, pronto: true },
   usuarios: { texto: 'Usuarios', href: '/usuarios', icono: Users, atajo: 'U' },
+  auditoria: { texto: 'Auditoría', href: '/auditoria', icono: ShieldCheck, atajo: 'A' },
 };
 
 function estaActivo(ruta: string, href: string) {

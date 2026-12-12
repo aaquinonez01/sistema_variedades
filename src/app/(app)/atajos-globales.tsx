@@ -3,9 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
-const RUTAS: Record<string, string> = { n: '/registros/nuevo', '/': '/buscar', u: '/usuarios' };
+const RUTAS: Record<string, string> = {
+  n: '/registros/nuevo',
+  '/': '/buscar',
+  u: '/usuarios',
+  a: '/auditoria',
+};
 
-/** Atajos de una tecla (N, /, U) cuando no se está escribiendo en un campo. */
+/** Atajos de una tecla (N, /, U, A) cuando no se está escribiendo en un campo. */
 export function AtajosGlobales() {
   const router = useRouter();
   useEffect(() => {

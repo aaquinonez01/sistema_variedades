@@ -120,7 +120,7 @@ export async function accionModificar(
     if (Number.isNaN(version.getTime())) throw new ErrorDeNegocio('Datos inválidos');
     const registro = await prisma.registro.findFirst({
       where: { id, deletedAt: null },
-      select: { createdById: true, createdAt: true },
+      select: { estadoDocumento: true },
     });
     if (!registro) throw new ErrorDeNegocio('El registro no existe');
     if (!puedeModificar({ id: usuario.usuarioId, rol: usuario.rol }, registro)) {

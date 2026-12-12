@@ -22,6 +22,7 @@ enum TipoGarantia {
   LICENCIA
   CERT_VOTACION
   PASAPORTE
+  DINERO
   NINGUNO
 }
 
@@ -43,6 +44,8 @@ model Registro {
   esApartado              Boolean         @default(false)
   tipoGarantia            TipoGarantia
   numeroDocumento         String?
+  /// Dinero que dejó como garantía (solo si tipoGarantia = DINERO). Se le devuelve al final.
+  montoGarantia           Decimal?        @db.Decimal(10, 2)
   nombreCliente           String
   celular                 String
   descripcionAlquiler     String
@@ -50,7 +53,7 @@ model Registro {
   valorTotal              Decimal         @db.Decimal(10, 2)
   valorRecibido           Decimal         @db.Decimal(10, 2)
   fechaApartado           DateTime?       @db.Date
-  fechaAlquiler           DateTime        @db.Date
+  fechaAlquiler           DateTime?       @db.Date
   fechaDevolucionAcordada DateTime?       @db.Date
   fechaRetiroDisfraz      DateTime?
   estadoDocumento         EstadoDocumento @default(GUARDADO)
@@ -76,18 +79,30 @@ model Registro {
   @@index([nombreCliente(ops: raw("gin_trgm_ops"))], type: Gin, map: "registro_nombre_trgm")
 }
 
+/// Auditoría de todo el sistema: quién hizo qué, cuándo, en qué módulo, y cómo estaban los
+/// datos antes y después. Solo se agregan filas; nunca se modifican ni se borran.
 model Bitacora {
   id         Int      @id @default(autoincrement())
-  registroId Int
-  usuarioId  String
+  /// STICKERS, USUARIOS, ACCESOS… (texto para sumar módulos sin migrar).
+  modulo     String   @default("STICKERS")
+  /// Sticker afectado (módulo STICKERS).
+  registroId Int?
+  /// Otra entidad afectada, p. ej. el id del usuario en USUARIOS y ACCESOS.
+  entidadId  String?
+  /// Quién lo hizo; vacío = el sistema (p. ej. la carga inicial).
+  usuarioId  String?
   accion     String
+  /// { antes, despues } con solo los datos que cambiaron. Nunca guarda claves.
   cambios    Json
   fecha      DateTime @default(now())
 
-  registro Registro @relation(fields: [registroId], references: [id])
-  usuario  User     @relation(fields: [usuarioId], references: [id])
+  registro Registro? @relation(fields: [registroId], references: [id], onDelete: Restrict)
+  usuario  User?     @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@index([registroId])
+  @@index([fecha])
+  @@index([modulo, fecha])
+  @@index([usuarioId, fecha])
 }
 
 // ---- Autenticación (generado con @better-auth/cli y ajustado) ----

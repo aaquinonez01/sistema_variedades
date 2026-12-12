@@ -1,19 +1,15 @@
-import { hoyEnEcuador } from '@/lib/fecha';
 import { puede, type Rol } from '@/lib/permisos';
 
 /**
- * El administrador modifica cualquier registro; el empleado de alquiler solo corrige lo que
- * él mismo cargó hoy (errores al pasar los stickers). Devolución no modifica datos.
+ * El administrador modifica cualquier registro. Alquiler y devolución corrigen un sticker
+ * mientras su documento siga guardado: un error al escribirlo, o el cliente que pide su cédula
+ * y deja otra garantía. Una vez entregado, el registro queda cerrado salvo para el administrador.
+ * Cada cambio queda en el historial con el nombre de quien lo hizo.
  */
 export function puedeModificar(
   usuario: { id: string; rol: Rol },
-  registro: { createdById: string; createdAt: Date },
-  ahora: Date = new Date(),
+  registro: { estadoDocumento: 'GUARDADO' | 'RETIRADO' },
 ): boolean {
-  if (puede(usuario.rol, 'modificarRegistro')) return true;
-  return (
-    puede(usuario.rol, 'corregirPropioDelDia') &&
-    registro.createdById === usuario.id &&
-    hoyEnEcuador(registro.createdAt) === hoyEnEcuador(ahora)
-  );
+  if (usuario.rol === 'ADMIN') return true;
+  return puede(usuario.rol, 'modificarRegistro') && registro.estadoDocumento === 'GUARDADO';
 }

@@ -16,8 +16,12 @@ export function mensajeTicketDuplicado(
 ): string | null {
   const e = error as { code?: unknown; meta?: unknown; message?: unknown } | null;
   if (!e || e.code !== 'P2002') return null;
-  const detalle = `${JSON.stringify(e.meta ?? {})} ${String(e.message ?? '')}`;
-  const esRetiro = /ticket_retiro|ticketRetiro/.test(detalle);
+  // El nombre del índice viene en meta. El mensaje es solo respaldo: Prisma le agrega un trozo
+  // del código que hizo la consulta, y ese código puede nombrar cualquiera de los dos tickets.
+  const meta = JSON.stringify(e.meta ?? {});
+  const esRetiro = /ticket_(retiro|alquiler)/.test(meta)
+    ? /ticket_retiro/.test(meta)
+    : /ticket_retiro|ticketRetiro/.test(String(e.message ?? ''));
   const ticket = esRetiro ? tickets.ticketRetiro : tickets.ticketAlquiler;
   return `Ya hay un documento guardado con el ticket ${ticket ?? ''}`.trim();
 }
