@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import Link from 'next/link';
 import { EstadoBadge } from '@/components/ui/estado-badge';
-import { Monto } from '@/components/ui/monto';
+import { formatearMonto, Monto } from '@/components/ui/monto';
 import { formatearFecha } from '@/lib/fecha';
 import type { ResultadoBusqueda } from '../buscar';
 import { nombreDeGarantia } from '../esquemas';
@@ -65,11 +65,20 @@ export function TablaRegistros({ filas, testId }: { filas: ResultadoBusqueda[]; 
               <td className="px-4 py-2.5">
                 <span className="block font-medium">{nombreDeGarantia[r.tipoGarantia]}</span>
                 <span className="text-tinta-tenue block font-mono text-xs">
-                  {r.numeroDocumento || '—'}
+                  {r.tipoGarantia === 'DINERO' && r.montoGarantia !== null
+                    ? formatearMonto(r.montoGarantia)
+                    : r.numeroDocumento || '—'}
                 </span>
               </td>
               <td className="text-tinta-suave px-4 py-2.5 whitespace-nowrap tabular-nums">
-                {formatearFecha(r.fechaAlquiler)}
+                {r.fechaAlquiler ? (
+                  formatearFecha(r.fechaAlquiler)
+                ) : (
+                  <span className="text-guardado text-xs font-semibold">
+                    Apartado
+                    {r.fechaApartado ? ` · ${formatearFecha(r.fechaApartado)}` : ''}
+                  </span>
+                )}
               </td>
               <td className="text-tinta-suave px-4 py-2.5 font-mono text-xs">
                 {r.grupo.desde}–{r.grupo.hasta}

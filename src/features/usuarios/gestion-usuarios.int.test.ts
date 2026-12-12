@@ -3,7 +3,12 @@ import { auth } from '@/lib/auth';
 import { NoAutorizado, requerirPermiso } from '@/lib/guardias';
 import { limpiarBase, prismaPrueba as db } from '@/test/db';
 import { crearUsuario } from './crear-usuario';
-import { desactivarUsuario, listarUsuarios, reactivarUsuario } from './gestion-usuarios';
+import {
+  cambiarClave,
+  desactivarUsuario,
+  listarUsuarios,
+  reactivarUsuario,
+} from './gestion-usuarios';
 
 let admin: string;
 let pedro: string;
@@ -56,7 +61,7 @@ describe('gestión de usuarios', () => {
 
   it('reactivar le devuelve el acceso', async () => {
     await desactivarUsuario(pedro, admin, db);
-    await reactivarUsuario(pedro, db);
+    await reactivarUsuario(pedro, admin, db);
     await expect(
       requerirPermiso('buscar', async () => ({ userId: pedro }), db),
     ).resolves.toMatchObject({ rol: 'DEVOLUCION' });
@@ -72,5 +77,33 @@ describe('gestión de usuarios', () => {
       auth.api.updateUser({ body: { username: 'otro' }, headers: new Headers({ cookie }) }),
     ).rejects.toThrow();
     expect((await db.user.findUniqueOrThrow({ where: { id: pedro } })).username).toBe('pedro');
+  });
+});
+
+describe('cambiar la clave de quien la olvidó', () => {
+  const entrar = (password: string) =>
+    auth.api.signInUsername({ body: { username: 'pedro', password } });
+
+  it('entra con la clave nueva, ya no con la vieja, y se cierran sus sesiones', async () => {
+    await entrar('clave-pedro-1');
+    expect(await db.session.count({ where: { userId: pedro } })).toBe(1);
+
+    await cambiarClave(pedro, 'clave-nueva-9', admin, db);
+
+    expect(await db.session.count({ where: { userId: pedro } })).toBe(0);
+    await expect(entrar('clave-pedro-1')).rejects.toThrow();
+    expect((await entrar('clave-nueva-9')).user.id).toBe(pedro);
+  });
+
+  it('exige una clave de al menos 8 caracteres', async () => {
+    await expect(cambiarClave(pedro, 'corta', admin, db)).rejects.toThrow(
+      'La clave debe tener entre 8 y 128 caracteres',
+    );
+  });
+
+  it('el administrador no cambia su propia clave desde aquí', async () => {
+    await expect(cambiarClave(admin, 'clave-nueva-9', admin, db)).rejects.toThrow(
+      'Tu propia clave no se cambia desde aquí',
+    );
   });
 });

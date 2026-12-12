@@ -1,34 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { puede, type Accion, type Rol } from './permisos';
 
-// Matriz exacta del spec §6.3.
+// Matriz del spec §6.3, con la corrección del 12/12/2026 (alquiler y devolución modifican).
 const casos: [Rol, Accion, boolean][] = [
   ['ALQUILER', 'crearRegistro', true],
   ['ALQUILER', 'buscar', true],
   ['ALQUILER', 'pasarARetiro', true],
-  ['ALQUILER', 'corregirPropioDelDia', true],
-  ['ALQUILER', 'modificarRegistro', false],
+  ['ALQUILER', 'modificarRegistro', true],
   ['ALQUILER', 'cobrarSaldo', false],
   ['ALQUILER', 'cambiarGarantia', false],
   ['ALQUILER', 'marcarRetirado', false],
   ['ALQUILER', 'eliminarRegistro', false],
   ['ALQUILER', 'verReportes', false],
   ['ALQUILER', 'gestionarUsuarios', false],
+  ['ALQUILER', 'verAuditoria', false],
   ['DEVOLUCION', 'crearRegistro', false],
   ['DEVOLUCION', 'buscar', true],
   ['DEVOLUCION', 'pasarARetiro', false],
-  ['DEVOLUCION', 'corregirPropioDelDia', false],
-  ['DEVOLUCION', 'modificarRegistro', false],
+  ['DEVOLUCION', 'modificarRegistro', true],
   ['DEVOLUCION', 'cobrarSaldo', true],
   ['DEVOLUCION', 'cambiarGarantia', true],
   ['DEVOLUCION', 'marcarRetirado', true],
   ['DEVOLUCION', 'eliminarRegistro', false],
   ['DEVOLUCION', 'verReportes', false],
   ['DEVOLUCION', 'gestionarUsuarios', false],
+  ['DEVOLUCION', 'verAuditoria', false],
   ['ADMIN', 'crearRegistro', true],
   ['ADMIN', 'buscar', true],
   ['ADMIN', 'pasarARetiro', true],
-  ['ADMIN', 'corregirPropioDelDia', true],
   ['ADMIN', 'modificarRegistro', true],
   ['ADMIN', 'cobrarSaldo', true],
   ['ADMIN', 'cambiarGarantia', true],
@@ -36,6 +35,7 @@ const casos: [Rol, Accion, boolean][] = [
   ['ADMIN', 'eliminarRegistro', true],
   ['ADMIN', 'verReportes', true],
   ['ADMIN', 'gestionarUsuarios', true],
+  ['ADMIN', 'verAuditoria', true],
 ];
 
 describe('matriz de permisos', () => {

@@ -6,6 +6,7 @@ const NOMBRE_CAMPO: Record<string, string> = {
   ticketAlquiler: 'ticket',
   tipoGarantia: 'garantía',
   numeroDocumento: 'n.º de documento',
+  montoGarantia: 'dinero de garantía',
   nombreCliente: 'nombre del cliente',
   celular: 'celular',
   descripcionAlquiler: 'descripción',
@@ -19,15 +20,34 @@ const NOMBRE_CAMPO: Record<string, string> = {
   observacion: 'observación',
 };
 
-function describir(e: FichaRegistro['bitacora'][number]): string {
+/** Un pago: "Pagó el resto" si dejó el saldo en cero, si no "Abonó … (quedan …)". */
+function describirPago(despues: Record<string, unknown>): string {
+  const cobrado = formatearMonto(Number(despues.cobrado ?? 0));
+  // Los cobros anteriores a este cambio no guardaban el saldo.
+  if (despues.saldo === undefined) return `Cobró ${cobrado}`;
+  const saldo = Number(despues.saldo);
+  return saldo > 0
+    ? `Abonó ${cobrado} (quedan ${formatearMonto(saldo)})`
+    : `Pagó el resto: ${cobrado}`;
+}
+
+/** Frase de un movimiento del historial ("Pagó el resto: $25.00", "Entregó el documento…"). */
+export function describir(
+  e: Pick<FichaRegistro['bitacora'][number], 'accion' | 'cambios'>,
+): string {
+  const d = e.cambios.despues;
   switch (e.accion) {
-    case 'CREAR':
-      return 'Registró el sticker';
+    case 'CREAR': {
+      const recibido = formatearMonto(Number(d.valorRecibido ?? 0));
+      return d.esApartado
+        ? `Registró el apartado · abonó ${recibido}`
+        : `Registró el sticker · recibió ${recibido}`;
+    }
     case 'COBRAR':
-      return `Cobró ${formatearMonto(Number(e.cambios.despues.cobrado ?? 0))}`;
+      return describirPago(d);
     case 'PASAR_A_RETIRO':
-      return `Pasó a Retiro con el ticket ${String(e.cambios.despues.ticketRetiro ?? '')}${
-        e.cambios.despues.tipoGarantia ? ' y actualizó la garantía' : ''
+      return `Pasó a Retiro con el ticket ${String(d.ticketRetiro ?? '')}${
+        d.tipoGarantia ? ' y actualizó la garantía' : ''
       }`;
     case 'MARCAR_RETIRADO':
       return 'Entregó el documento al cliente';

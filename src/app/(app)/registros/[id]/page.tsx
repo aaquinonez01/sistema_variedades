@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { EstadoBadge } from '@/components/ui/estado-badge';
-import { Monto } from '@/components/ui/monto';
+import { formatearMonto, Monto } from '@/components/ui/monto';
 import { Historial } from '@/features/registros/componentes/historial';
 import { PanelDevolucion } from '@/features/registros/componentes/panel-devolucion';
 import { PanelRetiro } from '@/features/registros/componentes/panel-retiro';
 import { nombreDeGarantia } from '@/features/registros/esquemas';
 import { obtenerRegistro } from '@/features/registros/obtener-registro';
 import { puedeModificar } from '@/features/registros/puede-modificar';
-import { formatearFecha, formatearFechaHora } from '@/lib/fecha';
+import { formatearFecha, formatearFechaHora, hoyEnEcuador } from '@/lib/fecha';
 import { puede } from '@/lib/permisos';
 import { usuarioActualORedirigir } from '@/lib/sesion';
 
@@ -70,7 +70,11 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
             <h1 className="text-3xl font-bold">{r.nombreCliente}</h1>
             <p className="text-tinta-suave mt-1">
               {nombreDeGarantia[r.tipoGarantia]}
-              {r.numeroDocumento ? ` · ${r.numeroDocumento}` : ''}
+              {r.tipoGarantia === 'DINERO' && r.montoGarantia !== null
+                ? ` · ${formatearMonto(r.montoGarantia)}`
+                : r.numeroDocumento
+                  ? ` · ${r.numeroDocumento}`
+                  : ''}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -102,7 +106,13 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
                   {r.celular}
                 </a>
               </Dato>
-              <Dato etiqueta="Fecha de alquiler">{formatearFecha(r.fechaAlquiler)}</Dato>
+              <Dato etiqueta="Fecha de alquiler">
+                {r.fechaAlquiler ? (
+                  formatearFecha(r.fechaAlquiler)
+                ) : (
+                  <span className="text-guardado">Pendiente · se fija al retirar</span>
+                )}
+              </Dato>
               <Dato etiqueta="Devolución acordada">
                 {r.fechaDevolucionAcordada ? formatearFecha(r.fechaDevolucionAcordada) : '—'}
               </Dato>
@@ -124,8 +134,21 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
               <Dato etiqueta="Valor total">
                 <Monto valor={r.valorTotal} />
               </Dato>
-              <Dato etiqueta="Recibido">
-                <Monto valor={r.valorRecibido} />
+              <Dato etiqueta={r.esApartado ? 'Abono al apartar' : 'Pagado al alquilar'}>
+                <Monto valor={r.pagos.alRegistrar} />
+              </Dato>
+              {r.pagos.alRetirar > 0 ? (
+                <Dato etiqueta="Pagado al retirar">
+                  <Monto valor={r.pagos.alRetirar} />
+                </Dato>
+              ) : null}
+              {r.pagos.despues > 0 ? (
+                <Dato etiqueta="Pagado después">
+                  <Monto valor={r.pagos.despues} />
+                </Dato>
+              ) : null}
+              <Dato etiqueta="Saldo">
+                <Monto valor={r.saldo} className={r.saldo > 0 ? 'text-saldo' : 'text-retirado'} />
               </Dato>
               <Dato etiqueta="Registrado por">{r.creadoPor}</Dato>
             </dl>
@@ -144,11 +167,18 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
               registroId={r.id}
               tipoGarantia={r.tipoGarantia}
               numeroDocumento={r.numeroDocumento ?? ''}
+              montoGarantia={r.montoGarantia === null ? '' : r.montoGarantia.toFixed(2)}
+              saldo={r.saldo}
+              puedeCobrar={puede(usuario.rol, 'cobrarSaldo')}
+              hoy={hoyEnEcuador()}
             />
           ) : null}
           {guardado ? (
             <PanelDevolucion
               registroId={r.id}
+              tipoGarantia={r.tipoGarantia}
+              numeroDocumento={r.numeroDocumento}
+              montoGarantia={r.montoGarantia}
               numeroPrendas={r.numeroPrendas}
               saldo={r.saldo}
               puedeCobrar={puede(usuario.rol, 'cobrarSaldo')}
@@ -165,6 +195,16 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
                   ? `Entregado el ${formatearFechaHora(r.fechaRetiroDocumento)}`
                   : 'Registro cerrado'}
               </p>
+              {r.tipoGarantia !== 'NINGUNO' ? (
+                <p className="mt-1 text-sm">
+                  Se devolvió: {nombreDeGarantia[r.tipoGarantia]}
+                  {r.tipoGarantia === 'DINERO' && r.montoGarantia !== null
+                    ? ` · ${formatearMonto(r.montoGarantia)}`
+                    : r.numeroDocumento
+                      ? ` · ${r.numeroDocumento}`
+                      : ''}
+                </p>
+              ) : null}
               <p className="mt-1 text-sm opacity-80">El detalle está en el historial.</p>
             </section>
           )}

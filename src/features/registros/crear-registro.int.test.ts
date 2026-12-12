@@ -3,6 +3,7 @@ import { limpiarBase, prismaPrueba as db } from '@/test/db';
 import { crearRegistro, ultimoTicketAlquiler } from './crear-registro';
 import { ErrorDeNegocio } from './errores';
 import { esquemaNuevoRegistro } from './esquemas';
+import { modificarRegistro } from './modificar-registro';
 
 const datos = esquemaNuevoRegistro.parse({
   ticketAlquiler: 'A045',
@@ -48,5 +49,31 @@ describe('crearRegistro', () => {
     await crearRegistro(datos, 'u1', db);
     await crearRegistro({ ...datos, ticketAlquiler: 'A046' }, 'u1', db);
     expect(await ultimoTicketAlquiler(db)).toBe('A046');
+  });
+});
+
+describe('garantía en dinero', () => {
+  const conDinero = esquemaNuevoRegistro.parse({
+    ...datos,
+    ticketAlquiler: 'A050',
+    tipoGarantia: 'DINERO',
+    numeroDocumento: '',
+    montoGarantia: '20',
+  });
+
+  it('guarda cuánto dinero dejó y no lleva número de documento', async () => {
+    const { id } = await crearRegistro(conDinero, 'u1', db);
+    const r = await db.registro.findUniqueOrThrow({ where: { id } });
+    expect(r.tipoGarantia).toBe('DINERO');
+    expect(Number(r.montoGarantia)).toBe(20);
+    expect(r.numeroDocumento).toBeNull();
+  });
+
+  it('si pide su cédula y deja dinero, se cambia la garantía y se borra el número', async () => {
+    const { id } = await crearRegistro(datos, 'u1', db);
+    await modificarRegistro(id, { tipoGarantia: 'DINERO', montoGarantia: '15' }, 'u1', db);
+    const r = await db.registro.findUniqueOrThrow({ where: { id } });
+    expect(r).toMatchObject({ tipoGarantia: 'DINERO', numeroDocumento: null });
+    expect(Number(r.montoGarantia)).toBe(15);
   });
 });

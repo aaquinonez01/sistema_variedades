@@ -11,6 +11,7 @@ const CAMPOS = [
   'ticketAlquiler',
   'tipoGarantia',
   'numeroDocumento',
+  'montoGarantia',
   'nombreCliente',
   'celular',
   'descripcionAlquiler',
@@ -37,6 +38,7 @@ export async function registroComoEntrada(
     ticketAlquiler: r.ticketAlquiler,
     tipoGarantia: r.tipoGarantia,
     numeroDocumento: r.numeroDocumento ?? '',
+    montoGarantia: r.montoGarantia === null ? '' : Number(r.montoGarantia),
     nombreCliente: r.nombreCliente,
     celular: r.celular,
     descripcionAlquiler: r.descripcionAlquiler,
@@ -80,7 +82,7 @@ export async function modificarRegistro(
 ) {
   const fila = await db.registro.findFirst({
     where: { id, deletedAt: null },
-    select: { updatedAt: true, estadoDocumento: true },
+    select: { updatedAt: true, estadoDocumento: true, ticketRetiro: true },
   });
   const actual = await registroComoEntrada(id, db);
   if (!fila || !actual) throw new ErrorDeNegocio('El registro no existe');
@@ -93,6 +95,9 @@ export async function modificarRegistro(
     throw new ErrorDeNegocio(resultado.error.issues[0]?.message ?? 'Datos inválidos');
   }
   const despues = resultado.data;
+  if (fila.ticketRetiro && !despues.fechaAlquiler) {
+    throw new ErrorDeNegocio('Escribe la fecha en que retiró el disfraz');
+  }
   if (
     fila.estadoDocumento === 'RETIRADO' &&
     calcularSaldo(despues.valorTotal, despues.valorRecibido) > 0
@@ -114,8 +119,9 @@ export async function modificarRegistro(
         data: {
           ...despues,
           numeroDocumento: despues.numeroDocumento ?? null,
+          montoGarantia: despues.montoGarantia ?? null,
           observacion: despues.observacion ?? null,
-          fechaAlquiler: aFechaSql(despues.fechaAlquiler),
+          fechaAlquiler: despues.fechaAlquiler ? aFechaSql(despues.fechaAlquiler) : null,
           fechaDevolucionAcordada: despues.fechaDevolucionAcordada
             ? aFechaSql(despues.fechaDevolucionAcordada)
             : null,

@@ -1,9 +1,12 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { registrarAuditoria, type AccionAuditoria } from '@/features/auditoria/registrar';
 
-export type AccionBitacora =
-  'CREAR' | 'MODIFICAR' | 'COBRAR' | 'PASAR_A_RETIRO' | 'MARCAR_RETIRADO';
+export type AccionBitacora = Extract<
+  AccionAuditoria,
+  'CREAR' | 'MODIFICAR' | 'COBRAR' | 'PASAR_A_RETIRO' | 'MARCAR_RETIRADO'
+>;
 
-/** Deja constancia de un cambio. Se llama dentro de la misma transacción que el cambio. */
+/** Deja constancia de un cambio en un sticker (módulo STICKERS de la auditoría). */
 export function registrarBitacora(
   tx: Prisma.TransactionClient,
   datos: {
@@ -14,13 +17,5 @@ export function registrarBitacora(
     despues: Record<string, unknown>;
   },
 ) {
-  const { registroId, usuarioId, accion, antes, despues } = datos;
-  return tx.bitacora.create({
-    data: {
-      registroId,
-      usuarioId,
-      accion,
-      cambios: JSON.parse(JSON.stringify({ antes: antes ?? null, despues })),
-    },
-  });
+  return registrarAuditoria(tx, { modulo: 'STICKERS', ...datos });
 }

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina';
 import { BotonAcceso } from '@/features/usuarios/componentes/boton-acceso';
+import { CambiarClave } from '@/features/usuarios/componentes/cambiar-clave';
 import { FormularioUsuario } from '@/features/usuarios/componentes/formulario-usuario';
 import { listarUsuarios } from '@/features/usuarios/gestion-usuarios';
 import { formatearFecha } from '@/lib/fecha';
@@ -26,7 +27,7 @@ async function Contenido() {
       <EncabezadoPagina
         migas={[{ texto: 'Panel', href: '/' }, { texto: 'Usuarios' }]}
         titulo="Usuarios"
-        descripcion={`${activos} con acceso. Desactivar quita el acceso al instante y conserva su historial.`}
+        descripcion={`${activos} con acceso. Si alguien olvida su clave, ponle una nueva con «Cambiar clave». Desactivar quita el acceso al instante y conserva su historial.`}
       />
       <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
         <section className="space-y-4">
@@ -35,7 +36,7 @@ async function Contenido() {
               <li
                 key={u.id}
                 data-testid={`usuario-${u.usuario}`}
-                className={`flex items-center gap-4 px-5 py-4 ${u.activo ? '' : 'opacity-60'}`}
+                className={`flex flex-wrap items-center gap-4 px-5 py-4 ${u.activo ? '' : 'opacity-60'}`}
               >
                 <span className="bg-marca-suave text-marca grid size-10 shrink-0 place-items-center rounded-full font-bold">
                   {u.nombre.charAt(0).toUpperCase()}
@@ -52,6 +53,7 @@ async function Contenido() {
                     Desactivado
                   </span>
                 )}
+                {u.id === yo.id ? null : <CambiarClave id={u.id} nombre={u.nombre} />}
                 <BotonAcceso id={u.id} activo={u.activo} esUnoMismo={u.id === yo.id} />
               </li>
             ))}

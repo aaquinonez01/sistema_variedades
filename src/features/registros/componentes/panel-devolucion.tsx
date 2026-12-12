@@ -6,9 +6,13 @@ import { Boton } from '@/components/ui/boton';
 import { Campo } from '@/components/ui/campo';
 import { formatearMonto } from '@/components/ui/monto';
 import { accionCobrar, accionMarcarRetirado } from '../acciones';
+import { nombreDeGarantia, type TipoGarantia } from '../esquemas';
 
 type Props = {
   registroId: number;
+  tipoGarantia: TipoGarantia;
+  numeroDocumento: string | null;
+  montoGarantia: number | null;
   numeroPrendas: number;
   saldo: number;
   puedeCobrar: boolean;
@@ -18,6 +22,9 @@ type Props = {
 /** Pasos de la devolución en orden: revisar prendas → cobrar saldo → entregar documento. */
 export function PanelDevolucion({
   registroId,
+  tipoGarantia,
+  numeroDocumento,
+  montoGarantia,
   numeroPrendas,
   saldo,
   puedeCobrar,
@@ -90,6 +97,22 @@ export function PanelDevolucion({
         ) : null}
       </div>
 
+      <div data-testid="devolver-al-cliente" className="border-borde space-y-2 border-t pt-5">
+        <p className="text-tinta-suave text-sm font-medium">Devolver al cliente</p>
+        {tipoGarantia === 'NINGUNO' ? (
+          <p className="text-tinta-tenue text-sm">No dejó garantía.</p>
+        ) : (
+          <div className="bg-guardado-suave text-guardado flex items-baseline justify-between gap-3 rounded-xl px-4 py-3">
+            <span className="text-sm font-semibold">{nombreDeGarantia[tipoGarantia]}</span>
+            <span className="font-mono text-xl font-bold">
+              {tipoGarantia === 'DINERO'
+                ? formatearMonto(montoGarantia ?? 0)
+                : numeroDocumento || 'Sin número'}
+            </span>
+          </div>
+        )}
+      </div>
+
       {puedeEntregar ? (
         <div className="border-borde space-y-2 border-t pt-5">
           <Boton
@@ -98,11 +121,15 @@ export function PanelDevolucion({
             disabled={saldo > 0 || ocupado}
             onClick={() => ejecutar(() => accionMarcarRetirado(registroId))}
           >
-            Entregar documento
+            {tipoGarantia === 'DINERO'
+              ? `Devolver ${formatearMonto(montoGarantia ?? 0)}`
+              : tipoGarantia === 'NINGUNO'
+                ? 'Cerrar registro'
+                : 'Entregar documento'}
           </Boton>
           <p className="text-tinta-tenue text-center text-xs">
             {saldo > 0
-              ? 'Cobra el saldo para poder entregar el documento.'
+              ? 'Cobra el saldo antes de devolver la garantía.'
               : 'Queda registrado quién lo entregó y cuándo.'}
           </p>
         </div>

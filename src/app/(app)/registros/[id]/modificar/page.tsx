@@ -18,7 +18,14 @@ async function Contenido({ params }: { params: PageProps<'/registros/[id]/modifi
     registroComoEntrada(id),
     prisma.registro.findFirst({
       where: { id, deletedAt: null },
-      select: { createdById: true, createdAt: true, ticketAlquiler: true, updatedAt: true },
+      select: {
+        createdById: true,
+        createdAt: true,
+        ticketAlquiler: true,
+        ticketRetiro: true,
+        estadoDocumento: true,
+        updatedAt: true,
+      },
     }),
   ]);
   if (!valores || !registro) notFound();
@@ -45,6 +52,7 @@ async function Contenido({ params }: { params: PageProps<'/registros/[id]/modifi
         registroId={id}
         valores={valores}
         version={registro.updatedAt.toISOString()}
+        retirado={Boolean(registro.ticketRetiro)}
         hoy={hoyEnEcuador()}
       />
     </div>

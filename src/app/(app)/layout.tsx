@@ -37,6 +37,7 @@ async function BarraLateral() {
   if (puede(u.rol, 'buscar')) secciones.push('buscar');
   if (puede(u.rol, 'verReportes')) secciones.push('reportes');
   if (puede(u.rol, 'gestionarUsuarios')) secciones.push('usuarios');
+  if (puede(u.rol, 'verAuditoria')) secciones.push('auditoria');
 
   return (
     <>

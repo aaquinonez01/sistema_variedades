@@ -9,7 +9,7 @@ export type Resumen = Awaited<ReturnType<typeof obtenerResumen>>;
 export async function obtenerResumen(db: PrismaClient = prisma) {
   const inicioDelDia = new Date(`${hoyEnEcuador()}T00:00:00-05:00`);
 
-  const [totales, grupos, cargadosHoy, entregadosHoy, movimientos] = await Promise.all([
+  const [totales, grupos, cargadosHoy, entregadosHoy, porSticker] = await Promise.all([
     db.$queryRaw<{ en_custodia: bigint; saldo: string | null }[]>`
       SELECT count(*) AS en_custodia, sum("valorTotal" - "valorRecibido") AS saldo
       FROM "Registro" WHERE "estadoDocumento" = 'GUARDADO' AND "deletedAt" IS NULL`,
@@ -19,15 +19,24 @@ export async function obtenerResumen(db: PrismaClient = prisma) {
       GROUP BY 1 ORDER BY 1`,
     db.registro.count({ where: { deletedAt: null, createdAt: { gte: inicioDelDia } } }),
     db.registro.count({ where: { deletedAt: null, fechaRetiroDocumento: { gte: inicioDelDia } } }),
-    db.bitacora.findMany({
-      orderBy: { fecha: 'desc' },
+    // Un renglón por sticker: los 8 con actividad más reciente y cuántos movimientos tiene cada uno.
+    db.bitacora.groupBy({
+      by: ['registroId'],
+      where: { registroId: { not: null } },
+      _max: { id: true },
+      _count: { _all: true },
+      orderBy: { _max: { id: 'desc' } },
       take: 8,
-      include: {
-        usuario: { select: { name: true } },
-        registro: { select: { id: true, ticketAlquiler: true, nombreCliente: true } },
-      },
     }),
   ]);
+  const ultimos = await db.bitacora.findMany({
+    where: { id: { in: porSticker.map((g) => g._max.id!) } },
+    include: {
+      usuario: { select: { name: true } },
+      registro: { select: { id: true, ticketAlquiler: true, nombreCliente: true } },
+    },
+  });
+  const ultimoPorId = new Map(ultimos.map((m) => [m.id, m]));
 
   return {
     enCustodia: Number(totales[0]?.en_custodia ?? 0),
@@ -39,15 +48,26 @@ export async function obtenerResumen(db: PrismaClient = prisma) {
       hasta: g.grupo * 50 + 50,
       cantidad: Number(g.cantidad),
     })),
-    movimientos: movimientos.map((m) => ({
-      id: m.id,
-      accion: m.accion,
-      fecha: m.fecha,
-      usuario: m.usuario.name,
-      registroId: m.registro.id,
-      ticket: m.registro.ticketAlquiler,
-      cliente: m.registro.nombreCliente,
-      cambios: m.cambios as { despues?: Record<string, unknown> },
-    })),
+    movimientos: porSticker.flatMap((g) => {
+      const m = ultimoPorId.get(g._max.id!);
+      if (!m?.registro) return [];
+      return [
+        {
+          id: m.id,
+          accion: m.accion,
+          fecha: m.fecha,
+          usuario: m.usuario?.name ?? 'Sistema',
+          registroId: m.registro.id,
+          ticket: m.registro.ticketAlquiler,
+          cliente: m.registro.nombreCliente,
+          cambios: m.cambios as {
+            antes: Record<string, unknown> | null;
+            despues: Record<string, unknown>;
+          },
+          /** Movimientos del sticker en total; el recorrido completo está en su ficha. */
+          cantidad: g._count._all,
+        },
+      ];
+    }),
   };
 }

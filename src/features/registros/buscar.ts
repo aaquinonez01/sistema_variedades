@@ -20,6 +20,7 @@ const campos = {
   ticketRetiro: true,
   nombreCliente: true,
   numeroDocumento: true,
+  montoGarantia: true,
   tipoGarantia: true,
   descripcionAlquiler: true,
   numeroPrendas: true,
@@ -28,6 +29,7 @@ const campos = {
   estadoDocumento: true,
   fechaAlquiler: true,
   esApartado: true,
+  fechaApartado: true,
 } as const;
 
 type Fila = Prisma.RegistroGetPayload<{ select: typeof campos }>;
@@ -37,6 +39,7 @@ function aResultado(r: Fila) {
     ...r,
     valorTotal: Number(r.valorTotal),
     valorRecibido: Number(r.valorRecibido),
+    montoGarantia: r.montoGarantia === null ? null : Number(r.montoGarantia),
     saldo: calcularSaldo(Number(r.valorTotal), Number(r.valorRecibido)),
     grupo: grupoDeTicket(r.ticketAlquiler),
   };
@@ -50,7 +53,10 @@ async function condicionDeBusqueda(
 ): Promise<Prisma.RegistroWhereInput> {
   const busqueda = detectarBusqueda(consulta);
   const fecha = fechaIso ? aFechaSql(fechaIso) : undefined;
-  const porFechaAlquiler = fecha ? { fechaAlquiler: fecha } : {};
+  // Un apartado que aún no se retira no tiene fecha de alquiler: cuenta la del apartado.
+  const porFechaAlquiler: Prisma.RegistroWhereInput = fecha
+    ? { OR: [{ fechaAlquiler: fecha }, { fechaAlquiler: null, fechaApartado: fecha }] }
+    : {};
 
   if (busqueda.tipo === 'vacia') return porFechaAlquiler;
   if (busqueda.tipo === 'ticket') {
@@ -96,7 +102,11 @@ export async function paginaDeRegistros(
   const paginas = Math.max(1, Math.ceil(total / porPagina));
   const pagina = Math.min(Math.max(1, Math.trunc(filtros.pagina ?? 1) || 1), paginas);
   const orderBy: Prisma.RegistroOrderByWithRelationInput[] = consulta.trim()
-    ? [{ estadoDocumento: 'asc' }, { fechaAlquiler: 'desc' }, { id: 'desc' }]
+    ? [
+        { estadoDocumento: 'asc' },
+        { fechaAlquiler: { sort: 'desc', nulls: 'first' } },
+        { id: 'desc' },
+      ]
     : [{ createdAt: 'desc' }, { id: 'desc' }];
   const filas = await db.registro.findMany({
     where,

@@ -6,3 +6,4 @@ prisma/migrations
 .superpowers
 docs
 .next-e2e
+tsconfig.json

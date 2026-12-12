@@ -52,7 +52,10 @@ describe('obtenerResumen', () => {
       ticket: 'A003',
       usuario: 'Ana',
     });
-    expect(r.movimientos.length).toBeLessThanOrEqual(8);
+    // Un renglón por sticker: A003 tuvo 3 movimientos (registrar, cobrar, entregar).
+    expect(r.movimientos.map((m) => m.ticket)).toEqual(['A003', 'A060', 'A002', 'A001']);
+    expect(r.movimientos[0]!.cantidad).toBe(3);
+    expect(r.movimientos[1]!.cantidad).toBe(1);
   });
 
   it('con la base vacía devuelve ceros', async () => {
