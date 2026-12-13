@@ -109,7 +109,7 @@ async function Ficha({ params }: { params: PageProps<'/registros/[id]'>['params'
               <span className="font-semibold">Grupo {r.grupo.nombre}</span>
               <span className="text-tinta-suave text-sm">
                 {' '}
-                · Responsable: {r.grupo.responsable}
+                · Representante: {r.grupo.responsable}
               </span>
             </span>
           </span>

@@ -55,7 +55,7 @@ export function EditarGrupo({ grupoId, inicial }: { grupoId: number; inicial: Da
       }}
     >
       <Campo etiqueta="Nombre del grupo" {...campo('nombre')} />
-      <Campo etiqueta="Responsable" {...campo('responsable')} />
+      <Campo etiqueta="Representante" {...campo('responsable')} />
       <Campo etiqueta="Celular" inputMode="tel" {...campo('celular')} className="font-mono" />
       <Campo
         etiqueta="Precio acordado (vacío = suma de tickets)"

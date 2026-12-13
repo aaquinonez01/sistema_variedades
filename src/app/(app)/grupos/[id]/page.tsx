@@ -61,7 +61,7 @@ async function Ficha({ params }: { params: PageProps<'/grupos/[id]'>['params'] }
         }
         descripcion={
           <span className="flex flex-wrap items-center gap-x-3">
-            <span>Responsable: {g.responsable}</span>
+            <span>Representante: {g.responsable}</span>
             <a
               href={`tel:${g.celular}`}
               className="text-marca inline-flex items-center gap-1 font-mono hover:underline"

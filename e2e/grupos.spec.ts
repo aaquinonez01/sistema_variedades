@@ -24,10 +24,9 @@ test('un grupo: dos integrantes, devolución completa y cierre con sus garantía
 
   // Primer integrante: crea el grupo.
   await llenar(page, { cedula: '0911111111', nombre: 'Luis Mora', traje: 'Pirata' });
-  await page.getByRole('combobox', { name: '¿Es de un grupo?' }).click();
-  await page.getByRole('option', { name: /Grupo nuevo/ }).click();
+  await page.getByRole('radio', { name: 'Grupo nuevo' }).click();
   await page.getByLabel('Nombre del grupo').fill('Escuela Rosario');
-  await page.getByLabel('Responsable').fill('Prof. Marta');
+  await page.getByLabel('Representante', { exact: true }).fill('Prof. Marta');
   await page.getByRole('button', { name: /Guardar/ }).click();
   await expect(page.getByRole('main').getByRole('status')).toContainText('A001 guardado');
 

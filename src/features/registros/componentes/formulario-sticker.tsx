@@ -42,7 +42,7 @@ const opcionesGarantia = TIPOS_GARANTIA.map((t) => ({
   detalle: detalleGarantia[t],
 }));
 const opcionesModoGrupo = [
-  { valor: 'NINGUNO', texto: 'Sin grupo', detalle: 'Cliente individual' },
+  { valor: 'NINGUNO', texto: 'Cliente individual', detalle: 'Una sola persona' },
   { valor: 'EXISTENTE', texto: 'Grupo existente', detalle: 'Escuela, curso, comparsa…' },
   { valor: 'NUEVO', texto: 'Grupo nuevo', detalle: 'Primera vez que viene' },
 ];
@@ -186,8 +186,7 @@ export function FormularioSticker(props: Props) {
     (esApartado && !modificando ? 3 : 0) +
     (mostrarFechasAlquiler ? 6 : 0);
   const libres = 12 - (columnasUsadas % 12);
-  // La última fila lleva la observación y, a su lado, el selector de grupo (3 columnas).
-  const anchoObservacion = libres >= 7 ? libres - 3 : 9;
+  const anchoObservacion = libres >= 4 ? libres : 12;
 
   function limpiar(siguiente = getValues('ticketAlquiler')) {
     reset(valoresIniciales(siguiente, hoy));
@@ -262,6 +261,135 @@ export function FormularioSticker(props: Props) {
     >
       <div className="bg-superficie border-borde/70 shadow-suave overflow-hidden rounded-2xl border">
         <div className="alto:gap-y-5 alto:px-6 alto:pt-6 alto:pb-7 grid grid-cols-6 gap-x-4 gap-y-3 px-5 pt-4 pb-5 xl:grid-cols-12">
+          {modificando ? (
+            props.grupo ? (
+              <p className="bg-marca/5 text-tinta-suave col-span-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm">
+                <Users aria-hidden className="text-marca size-4" />
+                Ticket del grupo <strong>{props.grupo.nombre}</strong>
+              </p>
+            ) : null
+          ) : (
+            <div
+              data-testid="tipo-de-alquiler"
+              className={clsx(
+                'col-span-full grid grid-cols-6 gap-x-4 gap-y-3 rounded-xl xl:grid-cols-12',
+                modoGrupo !== 'NINGUNO' && 'bg-marca/5 border-marca/20 -mx-2 border px-2 pt-2 pb-3',
+              )}
+            >
+              <Controller
+                control={control}
+                name="grupo.modo"
+                render={({ field }) => (
+                  <div
+                    role="radiogroup"
+                    aria-label="¿Quién alquila?"
+                    className="col-span-full flex flex-wrap items-center gap-3"
+                  >
+                    <span className="text-tinta-suave text-[13px] font-medium">
+                      ¿Quién alquila?
+                    </span>
+                    <div className="bg-papel-hondo flex gap-1 rounded-lg p-1">
+                      {opcionesModoGrupo.map((o) => {
+                        const activo = (field.value ?? 'NINGUNO') === o.valor;
+                        return (
+                          <button
+                            key={o.valor}
+                            type="button"
+                            role="radio"
+                            aria-checked={activo}
+                            tabIndex={activo ? 0 : -1}
+                            onClick={() => field.onChange(o.valor)}
+                            className={clsx(
+                              'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold transition',
+                              activo
+                                ? 'bg-superficie text-tinta shadow-sm'
+                                : 'text-tinta-suave hover:text-tinta',
+                            )}
+                          >
+                            {o.valor !== 'NINGUNO' ? (
+                              <Users aria-hidden className="size-3.5" />
+                            ) : null}
+                            {o.texto}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              />
+              {modoGrupo === 'EXISTENTE' ? (
+                <div className="col-span-6 xl:col-span-6">
+                  <Controller
+                    control={control}
+                    name="grupo.grupoId"
+                    render={({ field }) => (
+                      <Selector
+                        etiqueta="Grupo"
+                        placeholder={grupos.length ? 'Elegir grupo…' : 'No hay grupos abiertos'}
+                        opciones={grupos.map((g) => ({
+                          valor: String(g.id),
+                          texto: g.nombre,
+                          detalle: `${g.responsable} · ${g.tickets} tickets · saldo ${formatearMonto(g.saldo)}`,
+                        }))}
+                        value={field.value ? String(field.value) : undefined}
+                        onValueChange={(v) => field.onChange(Number(v))}
+                        onBlur={field.onBlur}
+                        error={errorGrupo?.grupoId?.message}
+                      />
+                    )}
+                  />
+                </div>
+              ) : null}
+              {modoGrupo === 'EXISTENTE' && grupoElegido ? (
+                <p className="text-tinta-suave col-span-6 self-end pb-2 text-sm">
+                  Representante: <strong>{grupoElegido.responsable}</strong> ·{' '}
+                  {grupoElegido.tickets} {grupoElegido.tickets === 1 ? 'ticket' : 'tickets'} · saldo
+                  del grupo <strong>{formatearMonto(grupoElegido.saldo)}</strong>
+                </p>
+              ) : null}
+              {modoGrupo === 'NUEVO' ? (
+                <>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Nombre del grupo"
+                      placeholder="Escuela Rosario"
+                      error={errorGrupo?.nombre?.message}
+                      {...register('grupo.nombre')}
+                    />
+                  </div>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Representante"
+                      placeholder="Quien responde por el grupo"
+                      error={errorGrupo?.responsable?.message}
+                      {...register('grupo.responsable')}
+                    />
+                  </div>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Celular del grupo"
+                      inputMode="tel"
+                      placeholder="El del ticket"
+                      className="font-mono"
+                      error={errorGrupo?.celular?.message}
+                      {...register('grupo.celular')}
+                    />
+                  </div>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Precio acordado"
+                      inputMode="decimal"
+                      prefijo="$"
+                      placeholder="Opcional"
+                      className="font-mono"
+                      error={errorGrupo?.totalAcordado?.message}
+                      {...register('grupo.totalAcordado')}
+                    />
+                  </div>
+                </>
+              ) : null}
+            </div>
+          )}
           <Grupo texto="Ticket y cliente" />
           <div className="col-span-2 xl:col-span-2">
             <Campo
@@ -550,99 +678,6 @@ export function FormularioSticker(props: Props) {
               {...register('observacion')}
             />
           </div>
-          {modificando ? (
-            <div className="col-span-6 flex items-end pb-2 xl:col-span-3">
-              {props.grupo ? (
-                <span className="text-tinta-suave flex items-center gap-2 text-sm">
-                  <Users aria-hidden className="text-marca size-4" />
-                  Grupo <strong>{props.grupo.nombre}</strong>
-                </span>
-              ) : (
-                <span className="text-tinta-tenue text-sm">Sin grupo</span>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="col-span-6 xl:col-span-3">
-                <Controller
-                  control={control}
-                  name="grupo.modo"
-                  render={({ field }) => (
-                    <Selector
-                      etiqueta="¿Es de un grupo?"
-                      opciones={opcionesModoGrupo}
-                      value={field.value ?? 'NINGUNO'}
-                      onValueChange={field.onChange}
-                      onBlur={field.onBlur}
-                    />
-                  )}
-                />
-              </div>
-              {modoGrupo === 'EXISTENTE' ? (
-                <div className="col-span-6 xl:col-span-6">
-                  <Controller
-                    control={control}
-                    name="grupo.grupoId"
-                    render={({ field }) => (
-                      <Selector
-                        etiqueta="Grupo"
-                        placeholder={grupos.length ? 'Elegir grupo…' : 'No hay grupos abiertos'}
-                        opciones={grupos.map((g) => ({
-                          valor: String(g.id),
-                          texto: g.nombre,
-                          detalle: `${g.responsable} · ${g.tickets} tickets · saldo ${formatearMonto(g.saldo)}`,
-                        }))}
-                        value={field.value ? String(field.value) : undefined}
-                        onValueChange={(v) => field.onChange(Number(v))}
-                        onBlur={field.onBlur}
-                        error={errorGrupo?.grupoId?.message}
-                      />
-                    )}
-                  />
-                </div>
-              ) : null}
-              {modoGrupo === 'NUEVO' ? (
-                <>
-                  <div className="col-span-3 xl:col-span-3">
-                    <Campo
-                      etiqueta="Nombre del grupo"
-                      placeholder="Escuela Rosario"
-                      error={errorGrupo?.nombre?.message}
-                      {...register('grupo.nombre')}
-                    />
-                  </div>
-                  <div className="col-span-3 xl:col-span-3">
-                    <Campo
-                      etiqueta="Responsable"
-                      error={errorGrupo?.responsable?.message}
-                      {...register('grupo.responsable')}
-                    />
-                  </div>
-                  <div className="col-span-3 xl:col-span-3">
-                    <Campo
-                      etiqueta="Celular del grupo"
-                      inputMode="tel"
-                      placeholder="El del ticket"
-                      className="font-mono"
-                      error={errorGrupo?.celular?.message}
-                      {...register('grupo.celular')}
-                    />
-                  </div>
-                  <div className="col-span-3 xl:col-span-3">
-                    <Campo
-                      etiqueta="Precio acordado (opcional)"
-                      inputMode="decimal"
-                      prefijo="$"
-                      placeholder="Suma de tickets"
-                      className="font-mono"
-                      error={errorGrupo?.totalAcordado?.message}
-                      {...register('grupo.totalAcordado')}
-                    />
-                  </div>
-                </>
-              ) : null}
-            </>
-          )}
         </div>
 
         <div className="bg-papel/70 border-borde/70 alto:px-6 alto:py-4 sticky bottom-0 flex flex-wrap items-center gap-3 border-t px-5 py-3 backdrop-blur">
