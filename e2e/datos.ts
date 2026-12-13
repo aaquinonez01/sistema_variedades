@@ -42,18 +42,26 @@ export function sembrarRegistro(datos: Partial<Registro> = {}): Promise<number> 
     ...datos,
   };
   return conCliente(async (c) => {
+    const autor = `(SELECT id FROM "user" WHERE username = 'ana')`;
+    const cerrado = r.estadoDocumento === 'RETIRADO';
+    const { rows: garantia } = await c.query<{ id: number }>(
+      `INSERT INTO "Garantia" ("tipo", "numeroDocumento", "titular", "guardadaCon", "estado",
+         "fechaEntrega", "createdById")
+       VALUES ('CEDULA', $1, $2, $3, $4, CASE WHEN $5 THEN now() END, ${autor})
+       RETURNING id`,
+      [r.numeroDocumento, r.nombreCliente, r.ticketAlquiler, r.estadoDocumento, cerrado],
+    );
     const { rows } = await c.query<{ id: number }>(
-      `INSERT INTO "Registro" ("ticketAlquiler", "tipoGarantia", "numeroDocumento", "nombreCliente",
+      `INSERT INTO "Registro" ("ticketAlquiler", "garantiaId", "nombreCliente",
          "celular", "descripcionAlquiler", "numeroPrendas", "valorTotal", "valorRecibido",
          "fechaAlquiler", "estadoDocumento", "esApartado", "fechaApartado", "createdById",
          "updatedAt")
-       VALUES ($1, 'CEDULA', $2, $3, '0994166458', $4, $5, $6, $7, $8, $9, $10,
-         CASE WHEN $10 THEN $8::date END,
-         (SELECT id FROM "user" WHERE username = 'ana'), now())
+       VALUES ($1, $2, $3, '0994166458', $4, $5, $6, $7, $8, $9, $10,
+         CASE WHEN $10 THEN $8::date END, ${autor}, now())
        RETURNING id`,
       [
         r.ticketAlquiler,
-        r.numeroDocumento,
+        garantia[0]!.id,
         r.nombreCliente,
         r.descripcionAlquiler,
         r.numeroPrendas,
@@ -64,12 +72,24 @@ export function sembrarRegistro(datos: Partial<Registro> = {}): Promise<number> 
         r.esApartado,
       ],
     );
-    return rows[0]!.id;
+    const id = rows[0]!.id;
+    // Un apartado todavía no se retira; un registro cerrado ya devolvió el traje.
+    await c.query(
+      `INSERT INTO "Traje" ("registroId", "descripcion", "piezas", "fechaRetiro", "devueltoEn")
+       VALUES ($1, $2, $3, CASE WHEN NOT $4 THEN $5::timestamp END,
+         CASE WHEN $6 AND NOT $4 THEN now() END)`,
+      [id, r.descripcionAlquiler, r.numeroPrendas, r.esApartado, r.fechaAlquiler, cerrado],
+    );
+    return id;
   });
 }
 
 export function borrarRegistros() {
-  return conCliente((c) => c.query('TRUNCATE "Bitacora", "Registro" RESTART IDENTITY CASCADE'));
+  return conCliente((c) =>
+    c.query(
+      'TRUNCATE "Bitacora", "Traje", "Registro", "Garantia", "Grupo" RESTART IDENTITY CASCADE',
+    ),
+  );
 }
 
 /**

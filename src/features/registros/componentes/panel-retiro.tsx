@@ -8,49 +8,52 @@ import { Campo } from '@/components/ui/campo';
 import { CampoFecha } from '@/components/ui/campo-fecha';
 import { Casilla } from '@/components/ui/casilla';
 import { formatearMonto } from '@/components/ui/monto';
-import { Selector } from '@/components/ui/selector';
-import { accionPasarARetiro } from '../acciones';
-import { nombreDeGarantia, TIPOS_GARANTIA, type TipoGarantia } from '../esquemas';
+import { accionPasarARetiro, accionRetirarDelGrupo } from '../acciones';
+import type { PasarARetiroEntrada } from '../esquemas';
+import { CamposGarantia, SelectorTrajes, type ValorGarantia } from './campos-garantia';
 
-const opciones = TIPOS_GARANTIA.map((t) => ({ valor: t, texto: nombreDeGarantia[t] }));
+const SIN_GARANTIA: ValorGarantia = { tipo: 'NINGUNO', numero: '', dinero: '' };
 
 /**
- * El cliente que apartó vuelve con su ticket R y se lleva el disfraz: ese día queda como fecha
- * de alquiler, se acuerda la devolución, puede pagar el resto y, si deja documento, la garantía.
+ * Alguien vuelve con su ticket R y se lleva trajes apartados (todos o algunos): ese día queda
+ * como fecha de alquiler, se acuerda la devolución, puede pagar y, si deja algo, la garantía.
+ * En un grupo puede llevarse trajes de varios tickets y deja su propia garantía.
  */
 export function PanelRetiro({
-  registroId,
-  tipoGarantia,
-  numeroDocumento,
-  montoGarantia,
+  destino,
+  trajes,
+  garantiaActual,
   saldo,
   puedeCobrar,
   hoy,
 }: {
-  registroId: number;
-  tipoGarantia: TipoGarantia;
-  numeroDocumento: string;
-  montoGarantia: string;
+  destino: { tipo: 'registro' | 'grupo'; id: number };
+  trajes: { id: number; descripcion: string; piezas: number; ticket?: string }[];
+  /** Garantía que ya dejó el ticket (fuera de grupos); null en un grupo: cada quien deja la suya. */
+  garantiaActual: ValorGarantia | null;
   saldo: number;
   puedeCobrar: boolean;
   hoy: string;
 }) {
   const router = useRouter();
+  const enGrupo = garantiaActual === null;
   const [ocupado, iniciar] = useTransition();
   const [error, setError] = useState<string>();
+  const [elegidos, setElegidos] = useState(trajes.map((t) => t.id));
+  const [quien, setQuien] = useState('');
   const [ticket, setTicket] = useState('');
   const [fechaAlquiler, setFechaAlquiler] = useState(hoy);
   const [devolucion, setDevolucion] = useState('');
   const hayCobro = saldo > 0 && puedeCobrar;
-  const [pagaResto, setPagaResto] = useState(hayCobro);
+  const [pagaAhora, setPagaAhora] = useState(hayCobro && !enGrupo);
   const [monto, setMonto] = useState(hayCobro ? saldo.toFixed(2) : '');
-  const [garantia, setGarantia] = useState<TipoGarantia>(tipoGarantia);
-  const [numero, setNumero] = useState(numeroDocumento);
-  const [dinero, setDinero] = useState(montoGarantia);
-  const cambioGarantia =
-    garantia !== tipoGarantia ||
-    numero.trim() !== numeroDocumento ||
-    dinero.trim() !== montoGarantia;
+  const inicial = garantiaActual ?? SIN_GARANTIA;
+  const [garantia, setGarantia] = useState<ValorGarantia>(inicial);
+  const cambioGarantia = enGrupo
+    ? garantia.tipo !== 'NINGUNO'
+    : garantia.tipo !== inicial.tipo ||
+      garantia.numero.trim() !== inicial.numero ||
+      garantia.dinero.trim() !== inicial.dinero;
 
   return (
     <form
@@ -59,29 +62,61 @@ export function PanelRetiro({
       onSubmit={(e) => {
         e.preventDefault();
         setError(undefined);
+        if (elegidos.length === 0) {
+          setError('Marca los trajes que se lleva');
+          return;
+        }
+        const entrada: PasarARetiroEntrada = {
+          trajeIds: elegidos,
+          ticketRetiro: ticket,
+          fechaAlquiler,
+          fechaDevolucionAcordada: devolucion,
+          ...(quien.trim() && { retiradoPor: quien }),
+          ...(hayCobro && pagaAhora && { pago: monto }),
+          ...(cambioGarantia && {
+            garantia: {
+              tipoGarantia: garantia.tipo,
+              numeroDocumento: garantia.numero,
+              montoGarantia: garantia.dinero,
+              ...(quien.trim() && { titular: quien }),
+            },
+          }),
+        };
         iniciar(async () => {
-          const r = await accionPasarARetiro(registroId, {
-            ticketRetiro: ticket,
-            fechaAlquiler,
-            fechaDevolucionAcordada: devolucion,
-            ...(hayCobro && pagaResto && { pago: monto }),
-            ...(cambioGarantia && {
-              tipoGarantia: garantia,
-              numeroDocumento: numero,
-              montoGarantia: dinero,
-            }),
-          });
+          const r =
+            destino.tipo === 'grupo'
+              ? await accionRetirarDelGrupo(destino.id, entrada)
+              : await accionPasarARetiro(destino.id, entrada);
           if (!r.ok) setError(r.error);
-          else router.refresh();
+          else {
+            setTicket('');
+            setQuien('');
+            if (enGrupo) setGarantia(SIN_GARANTIA);
+            router.refresh();
+          }
         });
       }}
     >
       <div>
-        <h2 className="text-lg font-semibold">Retiro del apartado</h2>
+        <h2 className="text-lg font-semibold">Retiro de apartados</h2>
         <p className="text-tinta-suave text-sm">
-          El cliente vuelve con su ticket R y se lleva el disfraz.
+          Marca lo que se lleva: un solo ticket R por todo lo que retira ahora.
         </p>
       </div>
+      <SelectorTrajes
+        nombre="Trajes que se lleva"
+        trajes={trajes}
+        elegidos={elegidos}
+        onChange={setElegidos}
+      />
+      {enGrupo ? (
+        <Campo
+          etiqueta="Quién retira"
+          placeholder="Nombre de quien viene"
+          value={quien}
+          onChange={(e) => setQuien(e.target.value)}
+        />
+      ) : null}
       <Campo
         etiqueta="Ticket R"
         placeholder="R007"
@@ -97,22 +132,21 @@ export function PanelRetiro({
         />
         <CampoFecha etiqueta="Devolución acordada" value={devolucion} onChange={setDevolucion} />
       </div>
-      <p className="text-tinta-tenue -mt-2 text-xs">
-        La fecha de alquiler es el día que se lleva el disfraz; cámbiala solo si lo cargas otro día.
-      </p>
 
       {hayCobro ? (
         <div className="border-borde space-y-2 border-t pt-4">
           <div className="flex items-baseline justify-between">
-            <span className="text-tinta-suave text-sm font-medium">Saldo pendiente</span>
+            <span className="text-tinta-suave text-sm font-medium">
+              {enGrupo ? 'Saldo del grupo' : 'Saldo pendiente'}
+            </span>
             <span className="text-saldo font-mono text-lg font-bold">{formatearMonto(saldo)}</span>
           </div>
           <Casilla
             etiqueta="Paga ahora"
-            checked={pagaResto}
-            onChange={(e) => setPagaResto(e.target.checked)}
+            checked={pagaAhora}
+            onChange={(e) => setPagaAhora(e.target.checked)}
           />
-          <div className={clsx(!pagaResto && 'hidden')}>
+          <div className={clsx(!pagaAhora && 'hidden')}>
             <Campo
               etiqueta="Monto que paga"
               inputMode="decimal"
@@ -122,7 +156,7 @@ export function PanelRetiro({
               className="font-mono"
             />
             <p className="text-tinta-tenue mt-1 text-xs">
-              Si paga menos del saldo, queda como abono y el resto se cobra en la devolución.
+              Si paga menos del saldo, queda como abono y el resto se cobra después.
             </p>
           </div>
         </div>
@@ -130,39 +164,18 @@ export function PanelRetiro({
 
       <div className="border-borde space-y-3 border-t pt-4">
         <p className="text-tinta-suave text-xs">
-          Si recién deja su documento o dinero, actualiza la garantía.
+          {enGrupo
+            ? 'Si deja una garantía (su cédula o dinero), anótala: queda con el grupo.'
+            : 'Si recién deja su documento o dinero, actualiza la garantía.'}
         </p>
-        <Selector
-          etiqueta="Garantía"
-          opciones={opciones}
-          value={garantia}
-          onValueChange={(v) => setGarantia(v as TipoGarantia)}
-        />
-        {garantia === 'DINERO' ? (
-          <Campo
-            etiqueta="Dinero que dejó"
-            inputMode="decimal"
-            prefijo="$"
-            value={dinero}
-            onChange={(e) => setDinero(e.target.value)}
-            className="font-mono"
-          />
-        ) : garantia !== 'NINGUNO' ? (
-          <Campo
-            etiqueta="N.º de documento"
-            inputMode="numeric"
-            value={numero}
-            onChange={(e) => setNumero(e.target.value)}
-            className="font-mono"
-          />
-        ) : null}
+        <CamposGarantia valor={garantia} onChange={setGarantia} />
       </div>
       <Boton type="submit" tamano="lg" className="w-full" disabled={ocupado}>
         {ocupado
           ? 'Guardando…'
-          : hayCobro && pagaResto
-            ? 'Cobrar y pasar a Retiro'
-            : 'Pasar a Retiro'}
+          : `Entregar ${elegidos.length} ${elegidos.length === 1 ? 'traje' : 'trajes'}${
+              hayCobro && pagaAhora ? ' y cobrar' : ''
+            }`}
       </Boton>
       {error ? (
         <p

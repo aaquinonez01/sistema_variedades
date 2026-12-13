@@ -10,11 +10,10 @@ const sticker = (ticket: string, total: string, recibido: string) =>
   esquemaNuevoRegistro.parse({
     ticketAlquiler: ticket,
     tipoGarantia: 'CEDULA',
-    numeroDocumento: '0912345678',
+    numeroDocumento: `09${ticket.slice(1)}45678`,
     nombreCliente: 'Cliente',
     celular: '0994166458',
-    descripcionAlquiler: 'Disfraz',
-    numeroPrendas: '1',
+    trajes: [{ descripcion: 'Disfraz', piezas: '1' }],
     valorTotal: total,
     valorRecibido: recibido,
     fechaAlquiler: '2026-12-08',
@@ -48,13 +47,13 @@ describe('obtenerResumen', () => {
       { desde: 51, hasta: 100, cantidad: 1 },
     ]);
     expect(r.movimientos[0]).toMatchObject({
-      accion: 'MARCAR_RETIRADO',
+      accion: 'CERRAR',
       ticket: 'A003',
       usuario: 'Ana',
     });
-    // Un renglón por sticker: A003 tuvo 3 movimientos (registrar, cobrar, entregar).
+    // Un renglón por sticker: A003 tuvo 5 movimientos (registrar, cobrar, recibir, entregar y cerrar).
     expect(r.movimientos.map((m) => m.ticket)).toEqual(['A003', 'A060', 'A002', 'A001']);
-    expect(r.movimientos[0]!.cantidad).toBe(3);
+    expect(r.movimientos[0]!.cantidad).toBe(5);
     expect(r.movimientos[1]!.cantidad).toBe(1);
   });
 

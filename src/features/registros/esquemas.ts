@@ -111,6 +111,47 @@ const ticketRetiroOpcional = z
   .transform((v) => (v?.trim() ? v : undefined))
   .pipe(ticketRetiro.optional());
 
+const piezas = z.coerce
+  .number({ error: 'Número de piezas inválido' })
+  .int('Número de piezas inválido')
+  .min(1, 'Cada traje lleva al menos 1 pieza');
+
+/** Un traje del ticket: qué es y cuántas piezas lleva. */
+export const esquemaTraje = z.object({
+  /** Solo al modificar: el traje que ya existe. */
+  id: z.coerce.number().int().positive().optional(),
+  descripcion: textoObligatorio('Describe el traje'),
+  piezas,
+});
+export type TrajeEntrada = z.input<typeof esquemaTraje>;
+
+export const MODOS_GRUPO = ['NINGUNO', 'EXISTENTE', 'NUEVO'] as const;
+
+/** A qué grupo pertenece el ticket: ninguno, uno que ya existe o uno nuevo. */
+export const esquemaGrupoDelTicket = z
+  .object({
+    modo: z.enum(MODOS_GRUPO).default('NINGUNO'),
+    grupoId: z.coerce.number().int().positive().optional(),
+    nombre: textoOpcional,
+    responsable: textoOpcional,
+    celular: textoOpcional,
+    totalAcordado: montoOpcional,
+  })
+  .superRefine((g, ctx) => {
+    if (g.modo === 'EXISTENTE' && !g.grupoId) {
+      ctx.addIssue({ code: 'custom', path: ['grupoId'], message: 'Elige el grupo' });
+    }
+    if (g.modo === 'NUEVO') {
+      if (!g.nombre)
+        ctx.addIssue({ code: 'custom', path: ['nombre'], message: 'Escribe el nombre del grupo' });
+      if (!g.responsable)
+        ctx.addIssue({ code: 'custom', path: ['responsable'], message: 'Escribe el responsable' });
+      if (g.celular && !/^\+?\d{7,15}$/.test(g.celular))
+        ctx.addIssue({ code: 'custom', path: ['celular'], message: 'Celular inválido' });
+    }
+  });
+export type GrupoDelTicket = z.output<typeof esquemaGrupoDelTicket>;
+
 /** Datos de un sticker tal como los escribe el empleado (strings del formulario). */
 export const esquemaNuevoRegistro = z
   .object({
@@ -125,11 +166,9 @@ export const esquemaNuevoRegistro = z
     celular: textoObligatorio('El celular es obligatorio').pipe(
       z.string().regex(/^\+?\d{7,15}$/, 'Celular inválido: solo números, entre 7 y 15'),
     ),
-    descripcionAlquiler: textoObligatorio('Describe el disfraz'),
-    numeroPrendas: z.coerce
-      .number({ error: 'Número de prendas inválido' })
-      .int('Número de prendas inválido')
-      .min(1, 'Debe haber al menos 1 prenda'),
+    trajes: z
+      .array(esquemaTraje, { error: 'Agrega al menos un traje' })
+      .min(1, 'Agrega al menos un traje'),
     valorTotal: monto,
     valorRecibido: monto,
     // Un apartado no tiene fecha de alquiler hasta que el cliente retira el disfraz.
@@ -139,9 +178,11 @@ export const esquemaNuevoRegistro = z
     fechaApartado: fechaOpcional,
     ticketRetiro: ticketRetiroOpcional,
     observacion: textoOpcional,
+    grupo: esquemaGrupoDelTicket.prefault({ modo: 'NINGUNO' }),
   })
   .superRefine((d, ctx) => {
-    if (d.valorRecibido > d.valorTotal) {
+    // En un grupo el saldo es de todos: lo recibido se compara con el saldo del grupo al guardar.
+    if (d.grupo.modo === 'NINGUNO' && d.valorRecibido > d.valorTotal) {
       ctx.addIssue({
         code: 'custom',
         path: ['valorRecibido'],
@@ -183,22 +224,69 @@ export const esquemaNuevoRegistro = z
 export type NuevoRegistroEntrada = z.input<typeof esquemaNuevoRegistro>;
 export type NuevoRegistro = z.output<typeof esquemaNuevoRegistro>;
 
-/**
- * El cliente que apartó vuelve, toma su ticket R y se lleva el disfraz. Ese día es la fecha de
- * alquiler; ahí se acuerda la devolución y, si quiere, paga el resto.
- */
-export const esquemaPasarARetiro = z
+/** Resumen de los trajes para listados: "Pirata · Reno" y el total de piezas. */
+export function resumenDeTrajes(trajes: { descripcion: string; piezas: number }[]) {
+  return {
+    descripcionAlquiler: trajes.map((t) => t.descripcion).join(' · '),
+    numeroPrendas: trajes.reduce((s, t) => s + t.piezas, 0),
+  };
+}
+
+const idsDeTrajes = z
+  .array(z.coerce.number().int().positive(), { error: 'Elige los trajes' })
+  .min(1, 'Elige al menos un traje');
+
+/** Garantía que se deja o se cambia en una operación (retiro, cambio de documento). */
+export const esquemaGarantia = z
   .object({
-    ticketRetiro,
-    fechaAlquiler: fechaIso,
-    fechaDevolucionAcordada: fechaOpcional,
-    pago: montoOpcional,
-    tipoGarantia: z.enum(TIPOS_GARANTIA, { error: 'Elige el tipo de garantía' }).optional(),
+    tipoGarantia: z.enum(TIPOS_GARANTIA, { error: 'Elige el tipo de garantía' }),
     numeroDocumento: textoOpcional,
     montoGarantia: montoOpcional,
+    /** Quién la deja (en un grupo, la persona que retira). */
+    titular: textoOpcional,
   })
   .superRefine(revisarGarantia)
-  .transform((d) => (d.tipoGarantia ? limpiarGarantia(d) : d));
+  .transform(limpiarGarantia);
+export type GarantiaEntrada = z.input<typeof esquemaGarantia>;
+export type DatosGarantia = z.output<typeof esquemaGarantia>;
+
+/**
+ * Alguien viene a llevarse trajes apartados con su ticket R. Ese día es la fecha de alquiler;
+ * ahí se acuerda la devolución, puede pagar y, si deja algo, la garantía.
+ */
+export const esquemaPasarARetiro = z.object({
+  /** Trajes que se lleva; si no se indica, todos los pendientes del ticket. */
+  trajeIds: idsDeTrajes.optional(),
+  /** Quién viene a retirar (en un grupo puede ser otra persona). */
+  retiradoPor: textoOpcional,
+  ticketRetiro,
+  fechaAlquiler: fechaIso,
+  fechaDevolucionAcordada: fechaOpcional,
+  pago: montoOpcional,
+  garantia: esquemaGarantia.optional(),
+});
 
 export type PasarARetiroEntrada = z.input<typeof esquemaPasarARetiro>;
 export type PasarARetiro = z.output<typeof esquemaPasarARetiro>;
+
+/** Devolución de trajes; con `entregar`, también se entrega la garantía si ya corresponde. */
+export const esquemaDevolucion = z.object({
+  trajeIds: idsDeTrajes,
+  entregar: z.coerce.boolean().default(false),
+});
+export type DevolucionEntrada = z.input<typeof esquemaDevolucion>;
+
+/** Datos del grupo que se pueden corregir desde su ficha. */
+export const esquemaDatosGrupo = z
+  .object({
+    nombre: textoObligatorio('Escribe el nombre del grupo'),
+    responsable: textoObligatorio('Escribe el responsable'),
+    celular: textoOpcional,
+    totalAcordado: montoOpcional,
+    observacion: textoOpcional,
+  })
+  .superRefine((g, ctx) => {
+    if (g.celular && !/^\+?\d{7,15}$/.test(g.celular))
+      ctx.addIssue({ code: 'custom', path: ['celular'], message: 'Celular inválido' });
+  });
+export type DatosGrupoEntrada = z.input<typeof esquemaDatosGrupo>;

@@ -11,8 +11,7 @@ const datos = esquemaNuevoRegistro.parse({
   numeroDocumento: '0912345678',
   nombreCliente: 'Jean Vivanco',
   celular: '0994166458',
-  descripcionAlquiler: 'Traje de galleta',
-  numeroPrendas: '3',
+  trajes: [{ descripcion: 'Traje de galleta', piezas: '3' }],
   valorTotal: '20',
   valorRecibido: '10',
   fechaAlquiler: '2026-12-08',
@@ -63,17 +62,17 @@ describe('garantía en dinero', () => {
 
   it('guarda cuánto dinero dejó y no lleva número de documento', async () => {
     const { id } = await crearRegistro(conDinero, 'u1', db);
-    const r = await db.registro.findUniqueOrThrow({ where: { id } });
-    expect(r.tipoGarantia).toBe('DINERO');
-    expect(Number(r.montoGarantia)).toBe(20);
-    expect(r.numeroDocumento).toBeNull();
+    const r = await db.registro.findUniqueOrThrow({ where: { id }, include: { garantia: true } });
+    expect(r.garantia?.tipo).toBe('DINERO');
+    expect(Number(r.garantia?.monto)).toBe(20);
+    expect(r.garantia?.numeroDocumento).toBeNull();
   });
 
   it('si pide su cédula y deja dinero, se cambia la garantía y se borra el número', async () => {
     const { id } = await crearRegistro(datos, 'u1', db);
     await modificarRegistro(id, { tipoGarantia: 'DINERO', montoGarantia: '15' }, 'u1', db);
-    const r = await db.registro.findUniqueOrThrow({ where: { id } });
-    expect(r).toMatchObject({ tipoGarantia: 'DINERO', numeroDocumento: null });
-    expect(Number(r.montoGarantia)).toBe(15);
+    const r = await db.registro.findUniqueOrThrow({ where: { id }, include: { garantia: true } });
+    expect(r.garantia).toMatchObject({ tipo: 'DINERO', numeroDocumento: null });
+    expect(Number(r.garantia?.monto)).toBe(15);
   });
 });

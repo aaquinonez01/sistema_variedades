@@ -5,6 +5,7 @@ import { Monto } from '@/components/ui/monto';
 import { FormularioSticker } from '@/features/registros/componentes/formulario-sticker';
 import { ultimoTicketAlquiler } from '@/features/registros/crear-registro';
 import { ultimosCargadosHoy } from '@/features/registros/ultimos-cargados';
+import { gruposAbiertos } from '@/features/registros/obtener-grupo';
 import { siguienteTicket } from '@/lib/dominio/ticket';
 import { hoyEnEcuador } from '@/lib/fecha';
 import { puede } from '@/lib/permisos';
@@ -12,7 +13,11 @@ import { usuarioActualORedirigir } from '@/lib/sesion';
 
 export const metadata = { title: 'Cargar stickers · Registro de Garantías' };
 
-async function Contenido() {
+async function Contenido({
+  searchParams,
+}: {
+  searchParams: PageProps<'/registros/nuevo'>['searchParams'];
+}) {
   const usuario = await usuarioActualORedirigir();
   if (!puede(usuario.rol, 'crearRegistro')) {
     return (
@@ -25,9 +30,11 @@ async function Contenido() {
     );
   }
 
-  const [ultimo, cargados] = await Promise.all([
+  const [ultimo, cargados, grupos, p] = await Promise.all([
     ultimoTicketAlquiler(),
     ultimosCargadosHoy(usuario.id),
+    gruposAbiertos(),
+    searchParams,
   ]);
 
   const lateral = (
@@ -85,15 +92,17 @@ async function Contenido() {
         ticketSugerido={siguienteTicket(ultimo, 'A')}
         hoy={hoyEnEcuador()}
         lateral={lateral}
+        grupos={grupos}
+        grupoInicial={grupos.find((g) => String(g.id) === p.grupo)?.id}
       />
     </>
   );
 }
 
-export default function NuevoRegistro() {
+export default function NuevoRegistro({ searchParams }: PageProps<'/registros/nuevo'>) {
   return (
     <Suspense fallback={<div className="bg-papel-hondo h-[560px] animate-pulse rounded-2xl" />}>
-      <Contenido />
+      <Contenido searchParams={searchParams} />
     </Suspense>
   );
 }

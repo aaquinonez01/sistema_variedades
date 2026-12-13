@@ -1,5 +1,13 @@
 import { clsx } from 'clsx';
-import { ArrowRight, ChevronDown, LogIn, Ticket, Users, type LucideIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  LogIn,
+  Ticket,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { describir } from '@/features/registros/componentes/historial';
 import { ZONA_LOCAL } from '@/lib/fecha';
@@ -9,7 +17,8 @@ import type { Modulo } from '../registrar';
 
 export const ESTILO_MODULO: Record<Modulo, { icono: LucideIcon; clase: string }> = {
   STICKERS: { icono: Ticket, clase: 'bg-marca-suave text-marca' },
-  USUARIOS: { icono: Users, clase: 'bg-guardado-suave text-guardado' },
+  GRUPOS: { icono: Users, clase: 'bg-retirado-suave text-retirado' },
+  USUARIOS: { icono: UserCog, clase: 'bg-guardado-suave text-guardado' },
   ACCESOS: { icono: LogIn, clase: 'bg-papel-hondo text-tinta-suave' },
 };
 
@@ -167,12 +176,17 @@ function Movimiento({ m }: { m: MovimientoAuditoria }) {
       </summary>
       <div className="bg-papel/40 space-y-3 px-5 pt-1 pb-5 sm:pl-[8.5rem]">
         <Cambios m={m} />
-        {m.objetivo?.tipo === 'sticker' ? (
+        {m.objetivo?.tipo === 'sticker' || m.objetivo?.tipo === 'grupo' ? (
           <Link
-            href={`/registros/${m.objetivo.id}`}
+            href={
+              m.objetivo.tipo === 'grupo'
+                ? `/grupos/${m.objetivo.id}`
+                : `/registros/${m.objetivo.id}`
+            }
             className="text-marca inline-flex items-center gap-1 text-sm font-semibold hover:underline"
           >
-            Ver la ficha de {m.objetivo.codigo} <ArrowRight aria-hidden className="size-3.5" />
+            Ver la ficha {m.objetivo.tipo === 'grupo' ? 'del grupo' : `de ${m.objetivo.codigo}`}{' '}
+            <ArrowRight aria-hidden className="size-3.5" />
           </Link>
         ) : null}
       </div>

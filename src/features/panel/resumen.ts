@@ -10,9 +10,20 @@ export async function obtenerResumen(db: PrismaClient = prisma) {
   const inicioDelDia = new Date(`${hoyEnEcuador()}T00:00:00-05:00`);
 
   const [totales, grupos, cargadosHoy, entregadosHoy, porSticker] = await Promise.all([
+    // El saldo de un grupo es uno solo: se suma por grupo y no ticket por ticket.
     db.$queryRaw<{ en_custodia: bigint; saldo: string | null }[]>`
-      SELECT count(*) AS en_custodia, sum("valorTotal" - "valorRecibido") AS saldo
-      FROM "Registro" WHERE "estadoDocumento" = 'GUARDADO' AND "deletedAt" IS NULL`,
+      WITH abiertos AS (
+        SELECT * FROM "Registro" WHERE "estadoDocumento" = 'GUARDADO' AND "deletedAt" IS NULL
+      ), grupos AS (
+        SELECT g.id,
+          COALESCE(g."totalAcordado", sum(r."valorTotal")) - g."abonado" - sum(r."valorRecibido") AS saldo
+        FROM "Grupo" g JOIN "Registro" r ON r."grupoId" = g.id AND r."deletedAt" IS NULL
+        WHERE g."cerradoEn" IS NULL
+        GROUP BY g.id
+      )
+      SELECT (SELECT count(*) FROM abiertos) AS en_custodia,
+        COALESCE((SELECT sum("valorTotal" - "valorRecibido") FROM abiertos WHERE "grupoId" IS NULL), 0)
+        + COALESCE((SELECT sum(GREATEST(saldo, 0)) FROM grupos), 0) AS saldo`,
     db.$queryRaw<{ grupo: number; cantidad: bigint }[]>`
       SELECT ((substring("ticketAlquiler" from 2)::int - 1) / 50) AS grupo, count(*) AS cantidad
       FROM "Registro" WHERE "estadoDocumento" = 'GUARDADO' AND "deletedAt" IS NULL

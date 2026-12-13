@@ -5,28 +5,71 @@ import { useState, useTransition } from 'react';
 import { Boton } from '@/components/ui/boton';
 import { Campo } from '@/components/ui/campo';
 import { formatearMonto } from '@/components/ui/monto';
-import { accionCobrar, accionMarcarRetirado } from '../acciones';
+import {
+  accionAbonarGrupo,
+  accionCerrarGrupo,
+  accionCobrar,
+  accionDevolver,
+  accionEntregarGarantia,
+} from '../acciones';
 import { nombreDeGarantia, type TipoGarantia } from '../esquemas';
+import { SelectorTrajes } from './campos-garantia';
+
+export type GarantiaPorEntregar = {
+  id: number;
+  tipo: TipoGarantia;
+  numeroDocumento: string | null;
+  monto: number | null;
+  titular?: string;
+};
 
 type Props = {
-  registroId: number;
-  tipoGarantia: TipoGarantia;
-  numeroDocumento: string | null;
-  montoGarantia: number | null;
-  numeroPrendas: number;
+  /** Ticket suelto o grupo: decide cómo se cobra y qué se entrega al final. */
+  destino: { tipo: 'registro' | 'grupo'; id: number };
+  /** Trajes que el cliente tiene y puede devolver ahora. */
+  trajes: { id: number; descripcion: string; piezas: number; ticket?: string }[];
+  /** Trajes que todavía faltan (incluye los de otros tickets que cubre la garantía). */
+  trajesFuera: number;
+  /** Saldo que frena la entrega de la garantía. */
+  saldoBloqueante: number;
+  /** Saldo que se cobra aquí (del ticket o del grupo). */
   saldo: number;
+  garantias: GarantiaPorEntregar[];
+  /** Si la garantía cubre también otros tickets, cuáles. */
+  otrosTickets?: string[];
+  /** Ticket de un grupo: la garantía se entrega desde el grupo. */
+  entregaEnElGrupo?: boolean;
   puedeCobrar: boolean;
   puedeEntregar: boolean;
 };
 
-/** Pasos de la devolución en orden: revisar prendas → cobrar saldo → entregar documento. */
+function DetalleGarantia({ g }: { g: GarantiaPorEntregar }) {
+  return (
+    <li className="bg-guardado-suave text-guardado flex items-baseline justify-between gap-3 rounded-xl px-4 py-3">
+      <span className="text-sm font-semibold">
+        {nombreDeGarantia[g.tipo]}
+        {g.titular ? <span className="font-normal"> · {g.titular}</span> : null}
+      </span>
+      <span className="font-mono text-lg font-bold">
+        {g.tipo === 'DINERO' ? formatearMonto(g.monto ?? 0) : g.numeroDocumento || 'Sin número'}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Devolución en orden: recibir trajes (todos o algunos) → cobrar saldo → entregar garantía.
+ * La garantía solo sale cuando volvió el 100 % de lo que cubre y no queda saldo.
+ */
 export function PanelDevolucion({
-  registroId,
-  tipoGarantia,
-  numeroDocumento,
-  montoGarantia,
-  numeroPrendas,
+  destino,
+  trajes,
+  trajesFuera,
+  saldoBloqueante,
   saldo,
+  garantias,
+  otrosTickets = [],
+  entregaEnElGrupo = false,
   puedeCobrar,
   puedeEntregar,
 }: Props) {
@@ -34,6 +77,8 @@ export function PanelDevolucion({
   const [ocupado, iniciar] = useTransition();
   const [error, setError] = useState<string>();
   const [monto, setMonto] = useState(saldo > 0 ? saldo.toFixed(2) : '');
+  const [elegidos, setElegidos] = useState(trajes.map((t) => t.id));
+  const esGrupo = destino.tipo === 'grupo';
 
   function ejecutar(accion: () => Promise<{ ok: boolean; error?: string }>) {
     setError(undefined);
@@ -44,6 +89,19 @@ export function PanelDevolucion({
     });
   }
 
+  // Con lo marcado, ¿vuelve todo? Entonces se puede recibir y entregar en un solo paso.
+  const completaConEsto =
+    !entregaEnElGrupo && elegidos.length === trajesFuera && saldoBloqueante <= 0;
+  const yaSePuedeEntregar = !entregaEnElGrupo && trajesFuera === 0 && saldoBloqueante <= 0;
+  const sinGarantia = garantias.length === 0;
+  const textoEntregar = esGrupo
+    ? 'Cerrar grupo y entregar garantías'
+    : sinGarantia
+      ? 'Cerrar registro'
+      : garantias[0]!.tipo === 'DINERO'
+        ? `Devolver ${formatearMonto(garantias[0]!.monto ?? 0)}`
+        : 'Entregar documento';
+
   return (
     <section
       data-testid="panel-devolucion"
@@ -51,21 +109,27 @@ export function PanelDevolucion({
     >
       <h2 className="text-lg font-semibold">Devolución</h2>
 
-      <div className="flex items-center gap-4">
-        <span className="bg-papel-hondo grid size-14 shrink-0 place-items-center rounded-xl font-mono text-2xl font-bold">
-          {numeroPrendas}
-        </span>
-        <div>
-          <p className="font-semibold">
-            {numeroPrendas} {numeroPrendas === 1 ? 'prenda' : 'prendas'}
+      {trajes.length > 0 ? (
+        <div className="space-y-2">
+          <p className="text-tinta-suave text-sm">
+            Marca los trajes que vuelven y revisa que estén completos.
           </p>
-          <p className="text-tinta-suave text-sm">Revisa que vuelvan completas y en buen estado.</p>
+          <SelectorTrajes
+            nombre="Trajes que devuelve"
+            trajes={trajes}
+            elegidos={elegidos}
+            onChange={setElegidos}
+          />
         </div>
-      </div>
+      ) : (
+        <p className="text-tinta-tenue text-sm">No hay trajes por recibir aquí.</p>
+      )}
 
       <div className="border-borde space-y-3 border-t pt-5">
         <div className="flex items-baseline justify-between">
-          <span className="text-tinta-suave text-sm font-medium">Saldo pendiente</span>
+          <span className="text-tinta-suave text-sm font-medium">
+            {esGrupo || entregaEnElGrupo ? 'Saldo del grupo' : 'Saldo pendiente'}
+          </span>
           <span
             data-testid="saldo"
             className={`font-mono text-2xl font-bold ${saldo > 0 ? 'text-saldo' : 'text-retirado'}`}
@@ -78,7 +142,9 @@ export function PanelDevolucion({
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              ejecutar(() => accionCobrar(registroId, monto));
+              ejecutar(() =>
+                esGrupo ? accionAbonarGrupo(destino.id, monto) : accionCobrar(destino.id, monto),
+              );
             }}
           >
             <div className="min-w-0 flex-1">
@@ -98,39 +164,86 @@ export function PanelDevolucion({
       </div>
 
       <div data-testid="devolver-al-cliente" className="border-borde space-y-2 border-t pt-5">
-        <p className="text-tinta-suave text-sm font-medium">Devolver al cliente</p>
-        {tipoGarantia === 'NINGUNO' ? (
+        <p className="text-tinta-suave text-sm font-medium">
+          {esGrupo ? 'Garantías del grupo' : 'Devolver al cliente'}
+        </p>
+        {sinGarantia ? (
           <p className="text-tinta-tenue text-sm">No dejó garantía.</p>
         ) : (
-          <div className="bg-guardado-suave text-guardado flex items-baseline justify-between gap-3 rounded-xl px-4 py-3">
-            <span className="text-sm font-semibold">{nombreDeGarantia[tipoGarantia]}</span>
-            <span className="font-mono text-xl font-bold">
-              {tipoGarantia === 'DINERO'
-                ? formatearMonto(montoGarantia ?? 0)
-                : numeroDocumento || 'Sin número'}
-            </span>
-          </div>
+          <ul className="space-y-2">
+            {garantias.map((g) => (
+              <DetalleGarantia key={g.id} g={g} />
+            ))}
+          </ul>
         )}
+        {otrosTickets.length > 0 ? (
+          <p className="text-tinta-tenue text-xs">
+            Esta garantía también cubre {otrosTickets.join(', ')}: sale cuando vuelva todo.
+          </p>
+        ) : null}
+        {entregaEnElGrupo ? (
+          <p className="text-tinta-tenue text-xs">
+            Las garantías del grupo se entregan desde el grupo, cuando vuelvan todos los trajes.
+          </p>
+        ) : null}
       </div>
 
       {puedeEntregar ? (
         <div className="border-borde space-y-2 border-t pt-5">
-          <Boton
-            tamano="lg"
-            className="w-full"
-            disabled={saldo > 0 || ocupado}
-            onClick={() => ejecutar(() => accionMarcarRetirado(registroId))}
-          >
-            {tipoGarantia === 'DINERO'
-              ? `Devolver ${formatearMonto(montoGarantia ?? 0)}`
-              : tipoGarantia === 'NINGUNO'
-                ? 'Cerrar registro'
-                : 'Entregar documento'}
-          </Boton>
+          {trajes.length > 0 ? (
+            <>
+              {completaConEsto ? (
+                <Boton
+                  tamano="lg"
+                  className="w-full"
+                  disabled={ocupado}
+                  onClick={() =>
+                    ejecutar(() => accionDevolver({ trajeIds: elegidos, entregar: true }))
+                  }
+                >
+                  {`Recibir y ${textoEntregar.charAt(0).toLowerCase()}${textoEntregar.slice(1)}`}
+                </Boton>
+              ) : null}
+              <Boton
+                tamano={completaConEsto ? 'md' : 'lg'}
+                variante={completaConEsto ? 'secundario' : 'primario'}
+                className="w-full"
+                disabled={ocupado || elegidos.length === 0}
+                onClick={() =>
+                  ejecutar(() => accionDevolver({ trajeIds: elegidos, entregar: false }))
+                }
+              >
+                {completaConEsto
+                  ? 'Solo recibir los trajes'
+                  : `Recibir ${elegidos.length} ${elegidos.length === 1 ? 'traje' : 'trajes'}`}
+              </Boton>
+            </>
+          ) : yaSePuedeEntregar && (!sinGarantia || esGrupo) ? (
+            <Boton
+              tamano="lg"
+              className="w-full"
+              disabled={ocupado}
+              onClick={() =>
+                ejecutar(() =>
+                  esGrupo
+                    ? accionCerrarGrupo(destino.id)
+                    : accionEntregarGarantia(garantias[0]!.id),
+                )
+              }
+            >
+              {textoEntregar}
+            </Boton>
+          ) : null}
           <p className="text-tinta-tenue text-center text-xs">
-            {saldo > 0
-              ? 'Cobra el saldo antes de devolver la garantía.'
-              : 'Queda registrado quién lo entregó y cuándo.'}
+            {entregaEnElGrupo
+              ? 'Queda registrado quién recibió cada traje y cuándo.'
+              : trajesFuera > elegidos.length || (trajes.length === 0 && trajesFuera > 0)
+                ? `La garantía sale cuando vuelvan todos: faltan ${trajesFuera} ${
+                    trajesFuera === 1 ? 'traje' : 'trajes'
+                  }.`
+                : saldoBloqueante > 0
+                  ? 'Cobra el saldo antes de devolver la garantía.'
+                  : 'Queda registrado quién lo entregó y cuándo.'}
           </p>
         </div>
       ) : null}

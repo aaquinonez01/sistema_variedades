@@ -23,18 +23,21 @@ test.describe('Ficha y devolución', () => {
     await expect(page).toHaveURL(new RegExp(`/registros/${id}$`));
 
     const panel = page.getByTestId('panel-devolucion');
-    await expect(panel).toContainText('3 prendas');
+    await expect(panel).toContainText('Traje de galleta');
+    await expect(panel).toContainText('3 piezas');
     await expect(panel.getByTestId('saldo')).toHaveText('$10.00');
-    await expect(panel.getByRole('button', { name: 'Entregar documento' })).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Recibir y entregar documento' })).toHaveCount(
+      0,
+    );
 
     await panel.getByLabel('Monto a cobrar').fill('10');
     await panel.getByRole('button', { name: 'Cobrar' }).click();
     await expect(panel.getByTestId('saldo')).toHaveText('$0.00');
 
-    await panel.getByRole('button', { name: 'Entregar documento' }).click();
-    await expect(page.getByTestId('documento-entregado')).toContainText('Documento entregado');
+    await panel.getByRole('button', { name: 'Recibir y entregar documento' }).click();
+    await expect(page.getByTestId('documento-entregado')).toContainText('Garantía entregada');
     await expect(page.getByTestId('cabecera')).toContainText('Retirado');
-    await expect(page.getByTestId('historial')).toContainText('Entregó el documento');
+    await expect(page.getByTestId('historial')).toContainText('Entregó Cédula 0912345678');
     await expect(page.getByTestId('historial')).toContainText('Luis Peña');
   });
 
@@ -66,7 +69,7 @@ test.describe('Ficha y devolución', () => {
     await entrarComo(page, 'alquiler');
     await page.goto(`/registros/${id}`);
     await expect(page.getByTestId('cabecera')).toContainText('A045');
-    await expect(page.getByRole('button', { name: 'Entregar documento' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /entregar documento/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Cobrar' })).toHaveCount(0);
   });
 });

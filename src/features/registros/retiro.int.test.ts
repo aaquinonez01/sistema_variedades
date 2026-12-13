@@ -2,7 +2,6 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { limpiarBase, prismaPrueba as db } from '@/test/db';
 import { crearRegistro } from './crear-registro';
 import { esquemaNuevoRegistro } from './esquemas';
-import { marcarRetirado } from './marcar-retirado';
 import { pasarARetiro } from './pasar-a-retiro';
 
 const HOY = '2026-12-12';
@@ -13,8 +12,7 @@ function sticker(extra: Record<string, unknown> = {}) {
     tipoGarantia: 'NINGUNO',
     nombreCliente: 'Jean Vivanco',
     celular: '0994166458',
-    descripcionAlquiler: 'Traje de galleta',
-    numeroPrendas: '3',
+    trajes: [{ descripcion: 'Traje de galleta', piezas: '3' }],
     valorTotal: '20',
     valorRecibido: '10',
     fechaAlquiler: '2026-12-08',
@@ -35,16 +33,17 @@ afterAll(() => db.$disconnect());
 describe('cargar un apartado que ya trae ticket R', () => {
   it('queda en etapa RETIRO con la fecha de retiro del disfraz', async () => {
     const { id } = await crearRegistro(sticker({ ticketRetiro: 'R7' }), 'ana', db);
-    const r = await db.registro.findUniqueOrThrow({ where: { id } });
-    expect(r).toMatchObject({ ticketRetiro: 'R007', etapa: 'RETIRO', estadoDocumento: 'GUARDADO' });
-    expect(r.fechaRetiroDisfraz).toBeInstanceOf(Date);
+    const r = await db.registro.findUniqueOrThrow({ where: { id }, include: { trajes: true } });
+    expect(r).toMatchObject({ etapa: 'RETIRO', estadoDocumento: 'GUARDADO' });
+    expect(r.trajes[0]).toMatchObject({ ticketRetiro: 'R007' });
+    expect(r.trajes[0]!.fechaRetiro).toBeInstanceOf(Date);
   });
 
   it('avisa si el ticket R ya está en uso por un documento guardado', async () => {
     await crearRegistro(sticker({ ticketRetiro: 'R7' }), 'ana', db);
     await expect(
       crearRegistro(sticker({ ticketAlquiler: 'A046', ticketRetiro: 'R007' }), 'ana', db),
-    ).rejects.toThrow('Ya hay un documento guardado con el ticket R007');
+    ).rejects.toThrow('El ticket R007 ya está en uso (A045)');
   });
 });
 
@@ -121,8 +120,8 @@ describe('pagar al retirar', () => {
     await expect(
       pasarARetiro(id, { ticketRetiro: 'R4', fechaAlquiler: HOY, pago: '50' }, 'ana', db),
     ).rejects.toThrow('El cobro no puede superar el saldo de $10.00');
-    const r = await db.registro.findUniqueOrThrow({ where: { id } });
-    expect(r.ticketRetiro).toBeNull();
+    const r = await db.registro.findUniqueOrThrow({ where: { id }, include: { trajes: true } });
+    expect(r.trajes[0]!.ticketRetiro).toBeNull();
     expect(r.fechaAlquiler).toBeNull();
   });
 });
@@ -133,10 +132,11 @@ describe('pasarARetiro', () => {
     await pasarARetiro(id, { ticketRetiro: 'r12', fechaAlquiler: HOY }, 'ana', db);
     const r = await db.registro.findUniqueOrThrow({
       where: { id },
-      include: { bitacora: { orderBy: { id: 'asc' } } },
+      include: { bitacora: { orderBy: { id: 'asc' } }, trajes: true },
     });
-    expect(r).toMatchObject({ ticketRetiro: 'R012', etapa: 'RETIRO', updatedById: 'ana' });
-    expect(r.fechaRetiroDisfraz).toBeInstanceOf(Date);
+    expect(r).toMatchObject({ etapa: 'RETIRO', updatedById: 'ana' });
+    expect(r.trajes[0]).toMatchObject({ ticketRetiro: 'R012' });
+    expect(r.trajes[0]!.fechaRetiro).toBeInstanceOf(Date);
     expect(r.bitacora.map((b) => b.accion)).toEqual(['CREAR', 'PASAR_A_RETIRO']);
   });
 
@@ -147,14 +147,13 @@ describe('pasarARetiro', () => {
       {
         ticketRetiro: 'R12',
         fechaAlquiler: HOY,
-        tipoGarantia: 'CEDULA',
-        numeroDocumento: '0912345678',
+        garantia: { tipoGarantia: 'CEDULA', numeroDocumento: '0912345678' },
       },
       'ana',
       db,
     );
-    const r = await db.registro.findUniqueOrThrow({ where: { id } });
-    expect(r).toMatchObject({ tipoGarantia: 'CEDULA', numeroDocumento: '0912345678' });
+    const r = await db.registro.findUniqueOrThrow({ where: { id }, include: { garantia: true } });
+    expect(r.garantia).toMatchObject({ tipo: 'CEDULA', numeroDocumento: '0912345678' });
   });
 
   it('solo aplica a apartados', async () => {
@@ -178,10 +177,10 @@ describe('pasarARetiro', () => {
 
   it('no aplica si el documento ya fue entregado', async () => {
     const { id } = await crearRegistro(sticker({ valorRecibido: '20' }), 'ana', db);
-    await marcarRetirado(id, 'ana', db);
+    await db.registro.update({ where: { id }, data: { estadoDocumento: 'RETIRADO' } });
     await expect(
       pasarARetiro(id, { ticketRetiro: 'R1', fechaAlquiler: HOY }, 'ana', db),
-    ).rejects.toThrow('Este documento ya fue retirado');
+    ).rejects.toThrow('Este registro ya está cerrado');
   });
 
   it('avisa si el ticket R está ocupado por otro documento guardado', async () => {
@@ -189,7 +188,7 @@ describe('pasarARetiro', () => {
     const { id } = await crearRegistro(sticker({ ticketAlquiler: 'A046' }), 'ana', db);
     await expect(
       pasarARetiro(id, { ticketRetiro: 'R005', fechaAlquiler: HOY }, 'ana', db),
-    ).rejects.toThrow('Ya hay un documento guardado con el ticket R005');
+    ).rejects.toThrow('El ticket R005 ya está en uso (A045)');
   });
 
   it('rechaza un ticket inválido', async () => {

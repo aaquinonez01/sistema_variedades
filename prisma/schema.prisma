@@ -36,27 +36,30 @@ enum OrigenRegistro {
   EXCEL
 }
 
+/// Un ticket A: una visita en la que alguien alquila o aparta uno o varios trajes.
 model Registro {
   id                      Int             @id @default(autoincrement())
   ticketAlquiler          String
-  ticketRetiro            String?
   etapa                   Etapa           @default(ALQUILER)
   esApartado              Boolean         @default(false)
-  tipoGarantia            TipoGarantia
-  numeroDocumento         String?
-  /// Dinero que dejó como garantía (solo si tipoGarantia = DINERO). Se le devuelve al final.
-  montoGarantia           Decimal?        @db.Decimal(10, 2)
+  /// Garantía que cubre este ticket. Varios tickets pueden compartirla (misma cédula otro día).
+  garantiaId              Int?
+  /// Grupo al que pertenece (escuela, comparsa…): comparte el saldo con los demás tickets.
+  grupoId                 Int?
   nombreCliente           String
   celular                 String
+  /// Resumen de los trajes (se calcula al guardar, para listados y búsquedas).
   descripcionAlquiler     String
+  /// Total de piezas de todos los trajes.
   numeroPrendas           Int
   valorTotal              Decimal         @db.Decimal(10, 2)
   valorRecibido           Decimal         @db.Decimal(10, 2)
   fechaApartado           DateTime?       @db.Date
   fechaAlquiler           DateTime?       @db.Date
   fechaDevolucionAcordada DateTime?       @db.Date
-  fechaRetiroDisfraz      DateTime?
+  /// GUARDADO = abierto; RETIRADO = cerrado (trajes devueltos y cuentas en orden).
   estadoDocumento         EstadoDocumento @default(GUARDADO)
+  /// Cuándo se cerró el registro.
   fechaRetiroDocumento    DateTime?
   observacion             String?
   origen                  OrigenRegistro  @default(PAGINA)
@@ -70,13 +73,88 @@ model Registro {
   createdBy User       @relation("RegistroCreadoPor", fields: [createdById], references: [id])
   updatedBy User?      @relation("RegistroModificadoPor", fields: [updatedById], references: [id])
   deletedBy User?      @relation("RegistroEliminadoPor", fields: [deletedById], references: [id])
+  garantia  Garantia?  @relation(fields: [garantiaId], references: [id], onDelete: Restrict)
+  grupo     Grupo?     @relation(fields: [grupoId], references: [id], onDelete: Restrict)
+  trajes    Traje[]
   bitacora  Bitacora[]
 
   @@index([ticketAlquiler])
-  @@index([ticketRetiro])
-  @@index([numeroDocumento])
   @@index([estadoDocumento, fechaDevolucionAcordada])
+  @@index([garantiaId])
+  @@index([grupoId])
   @@index([nombreCliente(ops: raw("gin_trgm_ops"))], type: Gin, map: "registro_nombre_trgm")
+}
+
+/// Un traje (con sus piezas) dentro de un ticket. Se retira y se devuelve por separado.
+model Traje {
+  id            Int       @id @default(autoincrement())
+  registroId    Int
+  descripcion   String
+  piezas        Int
+  /// Ticket R de quien lo retiró (solo apartados). Varios trajes de una visita lo comparten.
+  ticketRetiro  String?
+  /// Cuándo salió de la tienda; vacío = apartado que aún no se retira.
+  fechaRetiro   DateTime?
+  devueltoEn    DateTime?
+  devueltoPorId String?
+
+  registro    Registro @relation(fields: [registroId], references: [id], onDelete: Cascade)
+  devueltoPor User?    @relation("TrajeDevueltoPor", fields: [devueltoPorId], references: [id])
+
+  @@index([registroId])
+  @@index([ticketRetiro])
+}
+
+/// Lo que deja un cliente como garantía. Puede cubrir varios tickets o ser de un grupo.
+model Garantia {
+  id              Int             @id @default(autoincrement())
+  tipo            TipoGarantia
+  numeroDocumento String?
+  /// Dinero dejado como garantía (tipo DINERO).
+  monto           Decimal?        @db.Decimal(10, 2)
+  /// Quién la dejó.
+  titular         String
+  /// Ticket A con el que se guarda físicamente (para encontrarla en su grupo de 50).
+  guardadaCon     String
+  grupoId         Int?
+  estado          EstadoDocumento @default(GUARDADO)
+  fechaEntrega    DateTime?
+  entregadaPorId  String?
+  createdAt       DateTime        @default(now())
+  createdById     String
+
+  grupo        Grupo?     @relation(fields: [grupoId], references: [id], onDelete: Restrict)
+  entregadaPor User?      @relation("GarantiaEntregadaPor", fields: [entregadaPorId], references: [id])
+  createdBy    User       @relation("GarantiaCreadaPor", fields: [createdById], references: [id])
+  registros    Registro[]
+
+  @@index([numeroDocumento])
+  @@index([grupoId])
+}
+
+/// Alquiler en grupo (escuela, comparsa…): varios tickets con un solo saldo.
+model Grupo {
+  id            Int       @id @default(autoincrement())
+  nombre        String
+  responsable   String
+  celular       String
+  /// Precio acordado por todo el grupo; vacío = la suma de los tickets.
+  totalAcordado Decimal?  @db.Decimal(10, 2)
+  /// Abonos hechos al grupo fuera de un ticket (desde la ficha del grupo).
+  abonado       Decimal   @default(0) @db.Decimal(10, 2)
+  observacion   String?
+  cerradoEn     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  createdById   String
+  updatedById   String?
+
+  createdBy User       @relation("GrupoCreadoPor", fields: [createdById], references: [id])
+  updatedBy User?      @relation("GrupoModificadoPor", fields: [updatedById], references: [id])
+  registros Registro[]
+  garantias Garantia[]
+
+  @@index([cerradoEn])
 }
 
 /// Auditoría de todo el sistema: quién hizo qué, cuándo, en qué módulo, y cómo estaban los
@@ -126,6 +204,11 @@ model User {
   registrosCreados     Registro[] @relation("RegistroCreadoPor")
   registrosModificados Registro[] @relation("RegistroModificadoPor")
   registrosEliminados  Registro[] @relation("RegistroEliminadoPor")
+  trajesDevueltos      Traje[]    @relation("TrajeDevueltoPor")
+  garantiasEntregadas  Garantia[] @relation("GarantiaEntregadaPor")
+  garantiasCreadas     Garantia[] @relation("GarantiaCreadaPor")
+  gruposCreados        Grupo[]    @relation("GrupoCreadoPor")
+  gruposModificados    Grupo[]    @relation("GrupoModificadoPor")
   bitacora             Bitacora[]
 
   @@unique([email])

@@ -1,43 +1,38 @@
 import type { PrismaClient } from '@/generated/prisma/client';
-import { formatearMonto } from '@/components/ui/monto';
 import { prisma } from '@/lib/db';
-import { calcularSaldo } from '@/lib/dominio/montos';
-import { registrarBitacora } from './bitacora';
+import { devolverTrajes, entregarGarantia } from './devolver';
 import { ErrorDeNegocio } from './errores';
 
-/** El cliente se lleva su documento: cierra el registro y deja la prueba con fecha y usuario. */
+/**
+ * Atajo de la devolución completa de un ticket: recibe los trajes que faltan y entrega la
+ * garantía (o cierra el registro si no dejó). Deja la prueba con fecha y usuario.
+ */
 export async function marcarRetirado(id: number, usuarioId: string, db: PrismaClient = prisma) {
-  return db.$transaction(async (tx) => {
-    const r = await tx.registro.findFirst({
-      where: { id, deletedAt: null },
-      select: { estadoDocumento: true, valorTotal: true, valorRecibido: true },
-    });
-    if (!r) throw new ErrorDeNegocio('El registro no existe');
-    if (r.estadoDocumento === 'RETIRADO')
-      throw new ErrorDeNegocio('Este documento ya fue retirado');
-    const saldo = calcularSaldo(Number(r.valorTotal), Number(r.valorRecibido));
-    if (saldo > 0) {
-      throw new ErrorDeNegocio(`Primero cobra el saldo pendiente de ${formatearMonto(saldo)}`);
-    }
-    const fechaRetiroDocumento = new Date();
-    // Condicionado al estado: si dos personas lo marcan a la vez, solo una lo cambia.
-    const { count } = await tx.registro.updateMany({
-      where: { id, estadoDocumento: 'GUARDADO', deletedAt: null },
-      data: {
-        estadoDocumento: 'RETIRADO',
-        etapa: 'DEVOLUCION',
-        fechaRetiroDocumento,
-        updatedById: usuarioId,
-      },
-    });
-    if (count === 0) throw new ErrorDeNegocio('Este documento ya fue retirado');
-    await registrarBitacora(tx, {
-      registroId: id,
-      usuarioId,
-      accion: 'MARCAR_RETIRADO',
-      antes: { estadoDocumento: 'GUARDADO' },
-      despues: { estadoDocumento: 'RETIRADO', fechaRetiroDocumento },
-    });
-    return { fechaRetiroDocumento };
+  const r = await db.registro.findFirst({
+    where: { id, deletedAt: null },
+    select: {
+      estadoDocumento: true,
+      grupoId: true,
+      garantiaId: true,
+      trajes: { where: { devueltoEn: null }, select: { id: true, fechaRetiro: true } },
+    },
   });
+  if (!r) throw new ErrorDeNegocio('El registro no existe');
+  if (r.estadoDocumento === 'RETIRADO') throw new ErrorDeNegocio('Este documento ya fue retirado');
+  if (r.grupoId) throw new ErrorDeNegocio('Este ticket es de un grupo: se cierra desde el grupo');
+  if (r.trajes.some((t) => !t.fechaRetiro)) {
+    throw new ErrorDeNegocio('El apartado todavía no se retira');
+  }
+  if (r.trajes.length > 0) {
+    await devolverTrajes({ trajeIds: r.trajes.map((t) => t.id), entregar: true }, usuarioId, db);
+  } else if (r.garantiaId) {
+    await entregarGarantia(r.garantiaId, usuarioId, db);
+  } else {
+    throw new ErrorDeNegocio('Primero cobra el saldo pendiente');
+  }
+  const cerrado = await db.registro.findUniqueOrThrow({
+    where: { id },
+    select: { fechaRetiroDocumento: true },
+  });
+  return { fechaRetiroDocumento: cerrado.fechaRetiroDocumento };
 }

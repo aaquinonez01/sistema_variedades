@@ -3,7 +3,14 @@ import { registrarAuditoria, type AccionAuditoria } from '@/features/auditoria/r
 
 export type AccionBitacora = Extract<
   AccionAuditoria,
-  'CREAR' | 'MODIFICAR' | 'COBRAR' | 'PASAR_A_RETIRO' | 'MARCAR_RETIRADO'
+  | 'CREAR'
+  | 'MODIFICAR'
+  | 'COBRAR'
+  | 'PASAR_A_RETIRO'
+  | 'MARCAR_RETIRADO'
+  | 'DEVOLVER'
+  | 'ENTREGAR_GARANTIA'
+  | 'CERRAR'
 >;
 
 /** Deja constancia de un cambio en un sticker (módulo STICKERS de la auditoría). */

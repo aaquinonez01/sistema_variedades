@@ -24,8 +24,7 @@ beforeEach(async () => {
     numeroDocumento: '0912345678',
     nombreCliente: 'Jean Vivanco',
     celular: '0994166458',
-    descripcionAlquiler: 'Traje de galleta',
-    numeroPrendas: '3',
+    trajes: [{ descripcion: 'Traje de galleta', piezas: '3' }],
     valorTotal: '20',
     valorRecibido: '10',
     fechaAlquiler: '2026-12-08',
@@ -38,7 +37,12 @@ afterAll(() => db.$disconnect());
 describe('obtenerRegistro', () => {
   it('devuelve saldo, grupo y la bitácora con el nombre de quien hizo cada cambio', async () => {
     const r = await obtenerRegistro(id, db);
-    expect(r).toMatchObject({ saldo: 10, grupo: { desde: 1, hasta: 50 }, numeroPrendas: 3 });
+    expect(r).toMatchObject({
+      saldo: 10,
+      caja: { desde: 1, hasta: 50 },
+      numeroPrendas: 3,
+      grupo: null,
+    });
     expect(r?.bitacora[0]).toMatchObject({ accion: 'CREAR', usuario: 'Ana Morales' });
   });
 
@@ -90,9 +94,7 @@ describe('marcarRetirado', () => {
       marcarRetirado(id, 'luis', db),
     ]);
     expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    expect(await db.bitacora.count({ where: { registroId: id, accion: 'MARCAR_RETIRADO' } })).toBe(
-      1,
-    );
+    expect(await db.bitacora.count({ where: { registroId: id, accion: 'CERRAR' } })).toBe(1);
     const fecha = (await db.registro.findUniqueOrThrow({ where: { id } })).fechaRetiroDocumento;
     await expect(marcarRetirado(id, 'luis', db)).rejects.toThrow('Este documento ya fue retirado');
     expect((await db.registro.findUniqueOrThrow({ where: { id } })).fechaRetiroDocumento).toEqual(
@@ -109,9 +111,9 @@ describe('modificarRegistro', () => {
       'luis',
       db,
     );
-    const r = await db.registro.findUniqueOrThrow({ where: { id } });
+    const r = await db.registro.findUniqueOrThrow({ where: { id }, include: { garantia: true } });
     expect(r.nombreCliente).toBe('Jean P. Vivanco');
-    expect(r.tipoGarantia).toBe('LICENCIA');
+    expect(r.garantia?.tipo).toBe('LICENCIA');
     const b = await db.bitacora.findFirstOrThrow({
       where: { registroId: id, accion: 'MODIFICAR' },
     });

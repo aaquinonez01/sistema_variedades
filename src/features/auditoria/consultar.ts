@@ -48,7 +48,26 @@ export async function paginaDeAuditoria(f: FiltrosAuditoria = {}, db: PrismaClie
   });
 
   // Usuarios afectados (módulos Usuarios y Accesos), en una sola consulta.
-  const idsAfectados = [...new Set(filas.map((m) => m.entidadId).filter((v) => v !== null))];
+  const idsAfectados = [
+    ...new Set(
+      filas.filter((m) => m.modulo !== 'GRUPOS').flatMap((m) => (m.entidadId ? [m.entidadId] : [])),
+    ),
+  ];
+  const idsGrupos = [
+    ...new Set(
+      filas
+        .filter((m) => m.modulo === 'GRUPOS')
+        .flatMap((m) => (m.entidadId ? [Number(m.entidadId)] : [])),
+    ),
+  ];
+  const grupos = new Map(
+    (
+      await db.grupo.findMany({
+        where: { id: { in: idsGrupos } },
+        select: { id: true, nombre: true, responsable: true },
+      })
+    ).map((g) => [g.id, g]),
+  );
   const afectados = new Map(
     (
       await db.user.findMany({
@@ -65,6 +84,8 @@ export async function paginaDeAuditoria(f: FiltrosAuditoria = {}, db: PrismaClie
     porPagina,
     filas: filas.map((m) => {
       const afectado = m.entidadId ? afectados.get(m.entidadId) : undefined;
+      const grupo =
+        m.modulo === 'GRUPOS' && m.entidadId ? grupos.get(Number(m.entidadId)) : undefined;
       return {
         id: m.id,
         fecha: m.fecha,
@@ -75,22 +96,29 @@ export async function paginaDeAuditoria(f: FiltrosAuditoria = {}, db: PrismaClie
           antes: Record<string, unknown> | null;
           despues: Record<string, unknown>;
         },
-        /** Sobre qué fue: un sticker (con enlace a su ficha) o un usuario. */
-        objetivo: m.registro
+        /** Sobre qué fue: un sticker o un grupo (con enlace a su ficha) o un usuario. */
+        objetivo: grupo
           ? {
-              tipo: 'sticker' as const,
-              id: m.registro.id,
-              codigo: m.registro.ticketAlquiler,
-              nombre: m.registro.nombreCliente,
+              tipo: 'grupo' as const,
+              id: grupo.id,
+              codigo: grupo.nombre,
+              nombre: grupo.responsable,
             }
-          : afectado
+          : m.registro
             ? {
-                tipo: 'usuario' as const,
-                id: afectado.id,
-                codigo: afectado.username ?? '',
-                nombre: afectado.name,
+                tipo: 'sticker' as const,
+                id: m.registro.id,
+                codigo: m.registro.ticketAlquiler,
+                nombre: m.registro.nombreCliente,
               }
-            : null,
+            : afectado
+              ? {
+                  tipo: 'usuario' as const,
+                  id: afectado.id,
+                  codigo: afectado.username ?? '',
+                  nombre: afectado.name,
+                }
+              : null,
       };
     }),
   };

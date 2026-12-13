@@ -1,11 +1,12 @@
 import { clsx } from 'clsx';
-import { CalendarDays, Search, SearchX } from 'lucide-react';
+import { CalendarDays, Search, SearchX, Users } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { Boton } from '@/components/ui/boton';
 import { EncabezadoPagina } from '@/components/ui/encabezado-pagina';
 import { Paginacion } from '@/components/ui/paginacion';
-import { paginaDeRegistros } from '@/features/registros/buscar';
+import { gruposDeLaBusqueda, paginaDeRegistros } from '@/features/registros/buscar';
+import { formatearMonto } from '@/components/ui/monto';
 import { TablaRegistros } from '@/features/registros/componentes/tabla-registros';
 import { puede } from '@/lib/permisos';
 import { usuarioActualORedirigir } from '@/lib/sesion';
@@ -41,7 +42,7 @@ async function Formulario({ searchParams }: { searchParams: Parametros }) {
           defaultValue={texto(p.q)}
           autoFocus
           autoComplete="off"
-          placeholder="Ticket (A045, R007), nombre o número de cédula"
+          placeholder="Ticket (A045, R007), nombre, grupo o cédula"
           className="placeholder:text-tinta-tenue h-12 w-full bg-transparent text-lg outline-none"
         />
       </label>
@@ -115,7 +116,10 @@ async function Resultados({ searchParams }: { searchParams: Parametros }) {
   const estado = leerEstado(texto(p.estado));
 
   const pagina = Number(texto(p.pagina)) || 1;
-  const r = await paginaDeRegistros(q, { fecha: fecha || undefined, estado, pagina });
+  const [r, grupos] = await Promise.all([
+    paginaDeRegistros(q, { fecha: fecha || undefined, estado, pagina }),
+    q && pagina === 1 ? gruposDeLaBusqueda(q) : Promise.resolve([]),
+  ]);
   const enlace = (n: number) =>
     `/buscar?${new URLSearchParams({
       ...(q && { q }),
@@ -145,6 +149,41 @@ async function Resultados({ searchParams }: { searchParams: Parametros }) {
         )}
         <Filtros q={q} fecha={fecha} estado={estado} />
       </div>
+      {grupos.length > 0 ? (
+        <ul data-testid="grupos-encontrados" className="grid gap-3 sm:grid-cols-2">
+          {grupos.map((g) => (
+            <li key={g.id}>
+              <Link
+                href={`/grupos/${g.id}`}
+                className="bg-superficie border-marca/30 hover:bg-marca/5 flex items-center gap-4 rounded-2xl border p-4"
+              >
+                <Users aria-hidden className="text-marca size-6 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{g.nombre}</span>
+                  <span className="text-tinta-suave block truncate text-xs">
+                    {g.responsable} · {g.tickets} {g.tickets === 1 ? 'ticket' : 'tickets'} ·{' '}
+                    {g.devueltos} de {g.trajes} trajes devueltos
+                  </span>
+                </span>
+                {g.cerrado ? (
+                  <span className="bg-retirado-suave text-retirado rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                    Cerrado
+                  </span>
+                ) : (
+                  <span
+                    className={clsx(
+                      'font-mono text-sm font-semibold',
+                      g.saldo > 0 ? 'text-saldo' : 'text-retirado',
+                    )}
+                  >
+                    {formatearMonto(g.saldo)}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {r.total === 0 ? (
         <div className="bg-superficie border-borde/70 flex flex-col items-center rounded-2xl border px-6 py-12 text-center">
           <SearchX aria-hidden className="text-tinta-tenue size-10" />

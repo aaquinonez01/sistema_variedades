@@ -3,8 +3,6 @@ import { limpiarBase, prismaPrueba as db } from '@/test/db';
 
 const base = {
   ticketAlquiler: 'A001',
-  tipoGarantia: 'CEDULA' as const,
-  numeroDocumento: '0912345678',
   nombreCliente: 'Jean Vivanco',
   celular: '0994166458',
   descripcionAlquiler: 'Traje de galleta',
@@ -51,13 +49,6 @@ describe('ticket único mientras el documento está guardado', () => {
     await db.registro.create({ data: { ...base, deletedAt: new Date() } });
     await expect(db.registro.create({ data: base })).resolves.toBeDefined();
   });
-
-  it('rechaza un ticket R repetido mientras ambos están guardados', async () => {
-    await db.registro.create({ data: { ...base, ticketRetiro: 'R001' } });
-    await expect(
-      db.registro.create({ data: { ...base, ticketAlquiler: 'A002', ticketRetiro: 'R001' } }),
-    ).rejects.toThrow();
-  });
 });
 
 describe('formato de ticket', () => {
@@ -69,7 +60,12 @@ describe('formato de ticket', () => {
   });
 
   it('rechaza un ticket de retiro con formato inválido', async () => {
-    await expect(db.registro.create({ data: { ...base, ticketRetiro: 'A001' } })).rejects.toThrow();
+    const r = await db.registro.create({ data: base });
+    await expect(
+      db.traje.create({
+        data: { registroId: r.id, descripcion: 'Reno', piezas: 1, ticketRetiro: 'A001' },
+      }),
+    ).rejects.toThrow();
   });
 });
 
@@ -88,5 +84,50 @@ describe('búsqueda sin tildes', () => {
     const [fila] = await db.$queryRaw<{ ok: boolean }[]>`
       SELECT unaccent('José') ILIKE unaccent('jose') AS ok`;
     expect(fila?.ok).toBe(true);
+  });
+});
+
+describe('trajes y garantías', () => {
+  it('un traje no puede volver antes de haberse retirado', async () => {
+    const r = await db.registro.create({ data: base });
+    await expect(
+      db.traje.create({
+        data: { registroId: r.id, descripcion: 'Reno', piezas: 1, devueltoEn: new Date() },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('rechaza un traje sin piezas', async () => {
+    const r = await db.registro.create({ data: base });
+    await expect(
+      db.traje.create({ data: { registroId: r.id, descripcion: 'Reno', piezas: 0 } }),
+    ).rejects.toThrow();
+  });
+
+  it('una garantía en dinero lleva monto y un documento no', async () => {
+    const datos = {
+      titular: 'Jean',
+      guardadaCon: 'A001',
+      createdById: 'usuario-prueba',
+    };
+    await expect(db.garantia.create({ data: { ...datos, tipo: 'DINERO' } })).rejects.toThrow();
+    await expect(
+      db.garantia.create({ data: { ...datos, tipo: 'CEDULA', monto: 20 } }),
+    ).rejects.toThrow();
+    await expect(db.garantia.create({ data: { ...datos, tipo: 'NINGUNO' } })).rejects.toThrow();
+  });
+
+  it('en un grupo lo recibido en un ticket puede superar su valor (se abona al grupo)', async () => {
+    const g = await db.grupo.create({
+      data: {
+        nombre: 'Escuela',
+        responsable: 'Ana',
+        celular: '0994166458',
+        createdById: 'usuario-prueba',
+      },
+    });
+    await expect(
+      db.registro.create({ data: { ...base, valorTotal: 0, valorRecibido: 30, grupoId: g.id } }),
+    ).resolves.toBeDefined();
   });
 });

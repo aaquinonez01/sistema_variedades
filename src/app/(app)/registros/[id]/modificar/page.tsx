@@ -22,7 +22,8 @@ async function Contenido({ params }: { params: PageProps<'/registros/[id]/modifi
         createdById: true,
         createdAt: true,
         ticketAlquiler: true,
-        ticketRetiro: true,
+        trajes: { where: { fechaRetiro: { not: null } }, select: { id: true }, take: 1 },
+        grupo: { select: { nombre: true, totalAcordado: true } },
         estadoDocumento: true,
         updatedAt: true,
       },
@@ -52,7 +53,12 @@ async function Contenido({ params }: { params: PageProps<'/registros/[id]/modifi
         registroId={id}
         valores={valores}
         version={registro.updatedAt.toISOString()}
-        retirado={Boolean(registro.ticketRetiro)}
+        retirado={registro.trajes.length > 0}
+        grupo={
+          registro.grupo
+            ? { nombre: registro.grupo.nombre, acordado: registro.grupo.totalAcordado !== null }
+            : null
+        }
         hoy={hoyEnEcuador()}
       />
     </div>

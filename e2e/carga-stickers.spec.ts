@@ -48,6 +48,8 @@ test.describe('Cargar stickers', () => {
   test('avisa si el ticket ya está guardado y conserva lo escrito', async ({ page }) => {
     await entrarComo(page, 'alquiler');
     await page.goto('/registros/nuevo');
+    // Espera a que el formulario esté listo (sugiere el siguiente ticket) antes de escribir.
+    await expect(page.getByLabel('Ticket')).toHaveValue('A002');
 
     await page.getByLabel('Ticket').fill('A001');
     await llenarSticker(page, { nombre: 'Otra Persona', total: '15', recibido: '15' });

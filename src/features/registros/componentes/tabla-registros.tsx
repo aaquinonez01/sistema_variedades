@@ -56,7 +56,14 @@ export function TablaRegistros({ filas, testId }: { filas: ResultadoBusqueda[]; 
                 ) : null}
               </td>
               <td className="max-w-0 px-4 py-2.5">
-                <span className="block truncate font-semibold">{r.nombreCliente}</span>
+                <span className="block truncate font-semibold">
+                  {r.nombreCliente}
+                  {r.grupo ? (
+                    <span className="bg-marca/10 text-marca ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                      {r.grupo.nombre}
+                    </span>
+                  ) : null}
+                </span>
                 <span className="text-tinta-suave block truncate text-xs">
                   {r.descripcionAlquiler} · {r.numeroPrendas}{' '}
                   {r.numeroPrendas === 1 ? 'prenda' : 'prendas'}
@@ -81,7 +88,7 @@ export function TablaRegistros({ filas, testId }: { filas: ResultadoBusqueda[]; 
                 )}
               </td>
               <td className="text-tinta-suave px-4 py-2.5 font-mono text-xs">
-                {r.grupo.desde}–{r.grupo.hasta}
+                {r.caja.desde}–{r.caja.hasta}
               </td>
               <td className="px-4 py-2.5">
                 <EstadoBadge estado={r.estadoDocumento} />

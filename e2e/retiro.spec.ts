@@ -14,8 +14,8 @@ test.describe('Apartado con ticket R', () => {
     await page.getByLabel('N.º de documento').fill('0912345678');
     await page.getByLabel('Nombre del cliente').fill('Carla Mendoza');
     await page.getByLabel('Celular').fill('0994166458');
-    await page.getByLabel('Descripción del alquiler').fill('Disfraz de hada');
-    await page.getByLabel('N.º de prendas').fill('2');
+    await page.getByLabel('Traje', { exact: true }).fill('Disfraz de hada');
+    await page.getByLabel('Piezas').fill('2');
     await page.getByLabel('Valor total').fill('30');
     await page.getByLabel('Valor recibido').fill('10');
     await page.getByText('Es un apartado').click();
@@ -36,11 +36,11 @@ test.describe('Apartado con ticket R', () => {
     const panel = page.getByTestId('panel-retiro');
     await expect(panel).toBeVisible();
     await panel.getByLabel('Ticket R').fill('R12');
-    await panel.getByRole('button', { name: 'Pasar a Retiro' }).click();
+    await panel.getByRole('button', { name: 'Entregar 1 traje' }).click();
 
     await expect(panel).toHaveCount(0);
     await expect(page.getByTestId('cabecera')).toContainText('Retiro R012');
-    await expect(page.getByTestId('historial')).toContainText('Pasó a Retiro con el ticket R012');
+    await expect(page.getByTestId('historial')).toContainText('con el ticket R012');
   });
 
   test('devolución no ve el panel de retiro', async ({ page }) => {

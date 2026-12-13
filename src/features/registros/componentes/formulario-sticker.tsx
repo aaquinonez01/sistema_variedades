@@ -3,9 +3,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { clsx } from 'clsx';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useState, useTransition, type ReactNode } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { AlertCircle, CheckCircle2, Info, Plus, Trash2, Users } from 'lucide-react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
+import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { Atajo } from '@/components/ui/atajo';
 import { Boton } from '@/components/ui/boton';
 import { Campo } from '@/components/ui/campo';
@@ -16,14 +16,17 @@ import { Selector } from '@/components/ui/selector';
 import { calcularSaldo, parseMonto } from '@/lib/dominio/montos';
 import { esTicketAlquiler, grupoDeTicket, normalizarTicket } from '@/lib/dominio/ticket';
 import Link from 'next/link';
-import { accionCrearRegistro, accionModificar } from '../acciones';
+import { accionCrearRegistro, accionGarantiaGuardada, accionModificar } from '../acciones';
 import {
   esquemaNuevoRegistro,
+  garantiaConDocumento,
   nombreDeGarantia,
   TIPOS_GARANTIA,
   type NuevoRegistro,
   type NuevoRegistroEntrada,
+  type TipoGarantia,
 } from '../esquemas';
+import type { GrupoAbierto } from '../obtener-grupo';
 
 const detalleGarantia: Record<(typeof TIPOS_GARANTIA)[number], string> = {
   CEDULA: 'La más común',
@@ -38,8 +41,15 @@ const opcionesGarantia = TIPOS_GARANTIA.map((t) => ({
   texto: nombreDeGarantia[t],
   detalle: detalleGarantia[t],
 }));
+const opcionesModoGrupo = [
+  { valor: 'NINGUNO', texto: 'Sin grupo', detalle: 'Cliente individual' },
+  { valor: 'EXISTENTE', texto: 'Grupo existente', detalle: 'Escuela, curso, comparsa…' },
+  { valor: 'NUEVO', texto: 'Grupo nuevo', detalle: 'Primera vez que viene' },
+];
 
-function valoresIniciales(ticket: string, hoy: string): NuevoRegistroEntrada {
+const TRAJE_VACIO = { descripcion: '', piezas: '1' };
+
+function valoresIniciales(ticket: string, hoy: string, grupoId?: number): NuevoRegistroEntrada {
   return {
     ticketAlquiler: ticket,
     tipoGarantia: 'CEDULA',
@@ -47,8 +57,7 @@ function valoresIniciales(ticket: string, hoy: string): NuevoRegistroEntrada {
     montoGarantia: '',
     nombreCliente: '',
     celular: '',
-    descripcionAlquiler: '',
-    numeroPrendas: '',
+    trajes: [TRAJE_VACIO],
     valorTotal: '',
     valorRecibido: '',
     fechaAlquiler: hoy,
@@ -57,6 +66,9 @@ function valoresIniciales(ticket: string, hoy: string): NuevoRegistroEntrada {
     fechaApartado: '',
     ticketRetiro: '',
     observacion: '',
+    grupo: grupoId
+      ? { modo: 'EXISTENTE', grupoId }
+      : { modo: 'NINGUNO', nombre: '', responsable: '', celular: '', totalAcordado: '' },
   };
 }
 
@@ -82,27 +94,43 @@ function montoSeguro(valor: unknown): number | null {
 }
 
 type Props =
-  | { modo?: 'crear'; ticketSugerido: string; hoy: string; lateral?: ReactNode }
+  | {
+      modo?: 'crear';
+      ticketSugerido: string;
+      hoy: string;
+      lateral?: ReactNode;
+      grupos: GrupoAbierto[];
+      /** Al venir desde la ficha de un grupo, ya queda elegido. */
+      grupoInicial?: number;
+    }
   | {
       modo: 'modificar';
       registroId: number;
       valores: NuevoRegistroEntrada;
       version: string;
-      /** El apartado ya pasó a Retiro: tiene fecha de alquiler y devolución. */
+      /** Algún traje ya se retiró: tiene fecha de alquiler y devolución. */
       retirado: boolean;
       hoy: string;
+      /** Grupo del ticket (no se cambia desde aquí). */
+      grupo: { nombre: string; acordado: boolean } | null;
     };
+
+type AvisoGarantia = { titular: string; guardadaCon: string; tickets: string[] } | null;
 
 /** Formulario del sticker: carga rápida de uno nuevo o corrección de uno existente. */
 export function FormularioSticker(props: Props) {
   const { hoy } = props;
   const modificando = props.modo === 'modificar';
+  const grupos = props.modo === 'modificar' ? [] : props.grupos;
   const router = useRouter();
   const [guardando, iniciar] = useTransition();
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [avisoGarantia, setAvisoGarantia] = useState<AvisoGarantia>(null);
   const formulario = useForm<NuevoRegistroEntrada, unknown, NuevoRegistro>({
     resolver: zodResolver(esquemaNuevoRegistro),
-    defaultValues: modificando ? props.valores : valoresIniciales(props.ticketSugerido, hoy),
+    defaultValues: modificando
+      ? props.valores
+      : valoresIniciales(props.ticketSugerido, hoy, props.grupoInicial),
   });
   const {
     register,
@@ -113,15 +141,40 @@ export function FormularioSticker(props: Props) {
     setFocus,
     watch,
     getValues,
+    setValue,
     formState,
   } = formulario;
+  const trajes = useFieldArray({ control, name: 'trajes' });
   const e = formState.errors;
   // Leído al renderizar para que React Hook Form lleve la cuenta de los campos tocados.
   const camposTocados = formState.dirtyFields;
 
-  const total = montoSeguro(watch('valorTotal'));
+  const modoGrupo = watch('grupo.modo') ?? 'NINGUNO';
+  const grupoId = Number(watch('grupo.grupoId')) || null;
+  const grupoElegido =
+    modoGrupo === 'EXISTENTE' ? (grupos.find((g) => g.id === grupoId) ?? null) : null;
+  const acordadoNuevo = modoGrupo === 'NUEVO' ? montoSeguro(watch('grupo.totalAcordado')) : null;
+  // Con precio acordado del grupo, el ticket no lleva valor propio: se cobra a la cuenta del grupo.
+  const precioDelGrupo = modificando
+    ? Boolean(props.grupo?.acordado)
+    : Boolean(grupoElegido?.acordado) || acordadoNuevo !== null;
+  const enGrupo = modificando ? Boolean(props.grupo) : modoGrupo !== 'NINGUNO';
+
+  useEffect(() => {
+    if (precioDelGrupo) setValue('valorTotal', '0');
+  }, [precioDelGrupo, setValue]);
+
+  const total = precioDelGrupo ? 0 : montoSeguro(watch('valorTotal'));
   const recibido = montoSeguro(watch('valorRecibido')) ?? 0;
-  const saldo = total === null ? null : calcularSaldo(total, recibido);
+  // En un grupo el saldo es de todo el grupo: lo que ya debía + este ticket − lo que paga ahora.
+  const saldoAnterior =
+    grupoElegido?.saldo ?? (modoGrupo === 'NUEVO' && acordadoNuevo !== null ? acordadoNuevo : 0);
+  const saldo =
+    total === null
+      ? null
+      : enGrupo && !modificando
+        ? calcularSaldo(saldoAnterior + total, recibido)
+        : calcularSaldo(total, recibido);
   const esApartado = Boolean(watch('esApartado'));
   const ticketRetiroEscrito = Boolean(String(watch('ticketRetiro') ?? '').trim());
   // Un apartado no tiene fecha de alquiler ni devolución hasta que el cliente lo retira.
@@ -133,12 +186,26 @@ export function FormularioSticker(props: Props) {
     (esApartado && !modificando ? 3 : 0) +
     (mostrarFechasAlquiler ? 6 : 0);
   const libres = 12 - (columnasUsadas % 12);
-  const anchoObservacion = libres >= 4 ? libres : 12;
+  // La última fila lleva la observación y, a su lado, el selector de grupo (3 columnas).
+  const anchoObservacion = libres >= 7 ? libres - 3 : 9;
 
   function limpiar(siguiente = getValues('ticketAlquiler')) {
     reset(valoresIniciales(siguiente, hoy));
     setAviso(null);
+    setAvisoGarantia(null);
     setFocus('ticketAlquiler');
+  }
+
+  async function revisarGarantia() {
+    const tipo = getValues('tipoGarantia') as TipoGarantia;
+    const numero = String(getValues('numeroDocumento') ?? '').trim();
+    if (modificando || !garantiaConDocumento(tipo) || !numero) {
+      setAvisoGarantia(null);
+      return;
+    }
+    setAvisoGarantia(
+      await accionGarantiaGuardada(tipo, numero, modoGrupo === 'EXISTENTE' ? grupoId : null),
+    );
   }
 
   const guardar = handleSubmit(() => {
@@ -148,7 +215,9 @@ export function FormularioSticker(props: Props) {
         // Solo lo que el usuario tocó: así no se pisan cobros u otros cambios de otra persona.
         const todos = getValues();
         const cambios = Object.fromEntries(
-          Object.keys(camposTocados).map((c) => [c, todos[c as keyof NuevoRegistroEntrada]]),
+          Object.keys(camposTocados)
+            .filter((c) => c !== 'grupo')
+            .map((c) => [c, todos[c as keyof NuevoRegistroEntrada]]),
         );
         const r = await accionModificar(props.registroId, cambios, props.version);
         if (!r.ok) {
@@ -167,7 +236,9 @@ export function FormularioSticker(props: Props) {
         setAviso({ tipo: 'error', texto: r.error });
         return;
       }
-      reset(valoresIniciales(r.siguiente, hoy));
+      // Si se cargó para un grupo, el siguiente sticker sigue en ese grupo (caso típico: 10 alumnos).
+      reset(valoresIniciales(r.siguiente, hoy, r.grupoId ?? undefined));
+      setAvisoGarantia(null);
       setAviso({ tipo: 'ok', texto: `${r.ticket} guardado` });
       setFocus('ticketAlquiler');
       router.refresh();
@@ -179,8 +250,9 @@ export function FormularioSticker(props: Props) {
   const tipoGarantia = watch('tipoGarantia');
   const documento = watch('numeroDocumento');
   const montoGarantia = montoSeguro(watch('montoGarantia'));
-  const descripcion = watch('descripcionAlquiler');
-  const prendas = watch('numeroPrendas');
+  const listaTrajes = watch('trajes') ?? [];
+  const errorTrajes = e.trajes?.message ?? e.trajes?.root?.message;
+  const errorGrupo = e.grupo;
 
   return (
     <form
@@ -209,7 +281,10 @@ export function FormularioSticker(props: Props) {
                   etiqueta="Tipo de garantía"
                   opciones={opcionesGarantia}
                   value={field.value}
-                  onValueChange={field.onChange}
+                  onValueChange={(v) => {
+                    field.onChange(v);
+                    setAvisoGarantia(null);
+                  }}
                   onBlur={field.onBlur}
                   error={e.tipoGarantia?.message}
                 />
@@ -236,7 +311,7 @@ export function FormularioSticker(props: Props) {
                 className="font-mono"
                 disabled={tipoGarantia === 'NINGUNO'}
                 error={e.numeroDocumento?.message}
-                {...register('numeroDocumento')}
+                {...register('numeroDocumento', { onBlur: revisarGarantia })}
               />
             )}
           </div>
@@ -248,7 +323,22 @@ export function FormularioSticker(props: Props) {
               {...register('nombreCliente')}
             />
           </div>
-          <Grupo texto="Contacto y alquiler" />
+          {avisoGarantia ? (
+            <p
+              data-testid="aviso-garantia"
+              className="bg-marca/5 text-tinta-suave col-span-full flex items-start gap-2 rounded-lg px-3 py-2 text-sm"
+            >
+              <Info aria-hidden className="text-marca mt-0.5 size-4 shrink-0" />
+              <span>
+                Este documento ya está guardado con{' '}
+                <strong className="font-mono">{avisoGarantia.guardadaCon}</strong> (
+                {avisoGarantia.titular}). No se pide otro: el mismo documento cubrirá también este
+                ticket y se devuelve cuando vuelva todo.
+              </span>
+            </p>
+          ) : null}
+
+          <Grupo texto="Contacto y trajes" />
           <div className="col-span-2 xl:col-span-3">
             <Campo
               etiqueta="Celular"
@@ -258,35 +348,84 @@ export function FormularioSticker(props: Props) {
               {...register('celular')}
             />
           </div>
+          <div className="col-span-4 space-y-2 xl:col-span-9" data-testid="editor-trajes">
+            {trajes.fields.map((campo, i) => {
+              const ultimo = i === trajes.fields.length - 1;
+              return (
+                <div key={campo.id} className="grid grid-cols-12 items-start gap-x-3">
+                  <div className="col-span-7 xl:col-span-8">
+                    <Campo
+                      etiqueta={i === 0 ? 'Traje' : `Traje ${i + 1}`}
+                      placeholder="Disfraz de reno"
+                      error={e.trajes?.[i]?.descripcion?.message}
+                      {...register(`trajes.${i}.descripcion`)}
+                    />
+                  </div>
+                  <div className="col-span-3 xl:col-span-2">
+                    <Campo
+                      etiqueta="Piezas"
+                      inputMode="numeric"
+                      className="font-mono"
+                      error={e.trajes?.[i]?.piezas?.message}
+                      {...register(`trajes.${i}.piezas`)}
+                    />
+                  </div>
+                  <div className="alto:pt-7 col-span-2 flex gap-1 pt-6">
+                    {trajes.fields.length > 1 ? (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-label={`Quitar traje ${i + 1}`}
+                        title="Quitar este traje"
+                        onClick={() => trajes.remove(i)}
+                        className="text-tinta-tenue hover:text-saldo hover:bg-saldo-suave grid size-10 place-items-center rounded-lg"
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                      </button>
+                    ) : null}
+                    {ultimo ? (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-label="Agregar otro traje"
+                        title="Agregar otro traje al mismo ticket"
+                        onClick={() => trajes.append(TRAJE_VACIO)}
+                        className="text-marca bg-marca/10 hover:bg-marca/20 grid size-10 place-items-center rounded-lg"
+                      >
+                        <Plus aria-hidden className="size-4" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+            {errorTrajes ? (
+              <p role="alert" className="text-saldo text-sm">
+                {errorTrajes}
+              </p>
+            ) : null}
+          </div>
 
-          <div className="col-span-4 xl:col-span-6">
-            <Campo
-              etiqueta="Descripción del alquiler"
-              placeholder="Disfraz de reno"
-              error={e.descripcionAlquiler?.message}
-              {...register('descripcionAlquiler')}
-            />
-          </div>
-          <div className="col-span-2 xl:col-span-3">
-            <Campo
-              etiqueta="N.º de prendas"
-              inputMode="numeric"
-              className="font-mono"
-              error={e.numeroPrendas?.message}
-              {...register('numeroPrendas')}
-            />
-          </div>
           <Grupo texto="Pago y fechas" />
           <div className="col-span-2 xl:col-span-2">
-            <Campo
-              etiqueta="Valor total"
-              inputMode="decimal"
-              prefijo="$"
-              placeholder="0.00"
-              className="font-mono"
-              error={e.valorTotal?.message}
-              {...register('valorTotal')}
-            />
+            {precioDelGrupo ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-tinta-suave text-[13px] font-medium">Valor total</span>
+                <span className="bg-papel text-tinta-suave alto:h-11 flex h-10 items-center rounded-lg px-3 text-sm">
+                  Precio del grupo
+                </span>
+              </div>
+            ) : (
+              <Campo
+                etiqueta="Valor total"
+                inputMode="decimal"
+                prefijo="$"
+                placeholder="0.00"
+                className="font-mono"
+                error={e.valorTotal?.message}
+                {...register('valorTotal')}
+              />
+            )}
           </div>
           <div className="col-span-2 xl:col-span-2">
             <Campo
@@ -300,7 +439,9 @@ export function FormularioSticker(props: Props) {
             />
           </div>
           <div className="col-span-2 flex flex-col gap-1.5 xl:col-span-2">
-            <span className="text-tinta-suave text-[13px] font-medium">Saldo</span>
+            <span className="text-tinta-suave text-[13px] font-medium">
+              {enGrupo && !modificando ? 'Saldo del grupo' : 'Saldo'}
+            </span>
             <span
               data-testid="saldo-en-vivo"
               className={clsx(
@@ -409,6 +550,99 @@ export function FormularioSticker(props: Props) {
               {...register('observacion')}
             />
           </div>
+          {modificando ? (
+            <div className="col-span-6 flex items-end pb-2 xl:col-span-3">
+              {props.grupo ? (
+                <span className="text-tinta-suave flex items-center gap-2 text-sm">
+                  <Users aria-hidden className="text-marca size-4" />
+                  Grupo <strong>{props.grupo.nombre}</strong>
+                </span>
+              ) : (
+                <span className="text-tinta-tenue text-sm">Sin grupo</span>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="col-span-6 xl:col-span-3">
+                <Controller
+                  control={control}
+                  name="grupo.modo"
+                  render={({ field }) => (
+                    <Selector
+                      etiqueta="¿Es de un grupo?"
+                      opciones={opcionesModoGrupo}
+                      value={field.value ?? 'NINGUNO'}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                    />
+                  )}
+                />
+              </div>
+              {modoGrupo === 'EXISTENTE' ? (
+                <div className="col-span-6 xl:col-span-6">
+                  <Controller
+                    control={control}
+                    name="grupo.grupoId"
+                    render={({ field }) => (
+                      <Selector
+                        etiqueta="Grupo"
+                        placeholder={grupos.length ? 'Elegir grupo…' : 'No hay grupos abiertos'}
+                        opciones={grupos.map((g) => ({
+                          valor: String(g.id),
+                          texto: g.nombre,
+                          detalle: `${g.responsable} · ${g.tickets} tickets · saldo ${formatearMonto(g.saldo)}`,
+                        }))}
+                        value={field.value ? String(field.value) : undefined}
+                        onValueChange={(v) => field.onChange(Number(v))}
+                        onBlur={field.onBlur}
+                        error={errorGrupo?.grupoId?.message}
+                      />
+                    )}
+                  />
+                </div>
+              ) : null}
+              {modoGrupo === 'NUEVO' ? (
+                <>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Nombre del grupo"
+                      placeholder="Escuela Rosario"
+                      error={errorGrupo?.nombre?.message}
+                      {...register('grupo.nombre')}
+                    />
+                  </div>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Responsable"
+                      error={errorGrupo?.responsable?.message}
+                      {...register('grupo.responsable')}
+                    />
+                  </div>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Celular del grupo"
+                      inputMode="tel"
+                      placeholder="El del ticket"
+                      className="font-mono"
+                      error={errorGrupo?.celular?.message}
+                      {...register('grupo.celular')}
+                    />
+                  </div>
+                  <div className="col-span-3 xl:col-span-3">
+                    <Campo
+                      etiqueta="Precio acordado (opcional)"
+                      inputMode="decimal"
+                      prefijo="$"
+                      placeholder="Suma de tickets"
+                      className="font-mono"
+                      error={errorGrupo?.totalAcordado?.message}
+                      {...register('grupo.totalAcordado')}
+                    />
+                  </div>
+                </>
+              ) : null}
+            </>
+          )}
         </div>
 
         <div className="bg-papel/70 border-borde/70 alto:px-6 alto:py-4 sticky bottom-0 flex flex-wrap items-center gap-3 border-t px-5 py-3 backdrop-blur">
@@ -463,8 +697,11 @@ export function FormularioSticker(props: Props) {
                 : ''
               : String(documento ?? '')
           }
-          descripcion={String(descripcion ?? '')}
-          prendas={String(prendas ?? '')}
+          descripcion={listaTrajes
+            .map((t) => t?.descripcion ?? '')
+            .filter(Boolean)
+            .join(' · ')}
+          prendas={String(listaTrajes.reduce((s, t) => s + (Number(t?.piezas) || 0), 0) || '')}
           total={total}
           saldo={saldo}
         />
@@ -509,7 +746,7 @@ function VistaPrevia(p: {
             {ticketValido ? normalizarTicket(p.ticket) : p.ticket.toUpperCase() || 'A—'}
           </span>
           <span className="text-[11px] font-semibold tracking-wider uppercase">
-            {grupo ? `Grupo ${grupo.desde}–${grupo.hasta}` : 'Sin grupo'}
+            {grupo ? `Caja ${grupo.desde}–${grupo.hasta}` : 'Sin caja'}
           </span>
         </div>
         <div aria-hidden className="relative h-0 border-t-2 border-dashed border-[#e4dccd]">

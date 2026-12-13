@@ -11,8 +11,7 @@ function sticker(extra: Record<string, unknown>) {
     numeroDocumento: '0912345678',
     nombreCliente: 'José Pérez',
     celular: '0994166458',
-    descripcionAlquiler: 'Traje de galleta',
-    numeroPrendas: '3',
+    trajes: [{ descripcion: 'Traje de galleta', piezas: '3' }],
     valorTotal: '20',
     valorRecibido: '10',
     fechaAlquiler: '2026-12-08',
@@ -50,7 +49,10 @@ describe('buscarRegistros', () => {
 
   it('encuentra por ticket de retiro', async () => {
     const reg = await crearRegistro(sticker({}), 'u1', db);
-    await db.registro.update({ where: { id: reg.id }, data: { ticketRetiro: 'R007' } });
+    await db.traje.updateMany({
+      where: { registroId: reg.id },
+      data: { ticketRetiro: 'R007' },
+    });
     expect((await buscarRegistros('r7', {}, db))[0]?.id).toBe(reg.id);
   });
 
@@ -86,10 +88,10 @@ describe('buscarRegistros', () => {
     ]);
   });
 
-  it('devuelve saldo y grupo de 50', async () => {
+  it('devuelve saldo y caja de 50', async () => {
     await crearRegistro(sticker({}), 'u1', db);
     const [r] = await buscarRegistros('A045', {}, db);
-    expect(r).toMatchObject({ saldo: 10, grupo: { desde: 1, hasta: 50 } });
+    expect(r).toMatchObject({ saldo: 10, caja: { desde: 1, hasta: 50 }, grupo: null });
   });
 });
 
@@ -123,7 +125,7 @@ describe('ultimosRegistros', () => {
     expect(
       (await ultimosRegistros({ fecha: '2026-12-09' }, db)).map((r) => r.nombreCliente),
     ).toEqual(['Dos']);
-    expect((await ultimosRegistros({}, db))[0]).toMatchObject({ saldo: 10, grupo: { desde: 1 } });
+    expect((await ultimosRegistros({}, db))[0]).toMatchObject({ saldo: 10, caja: { desde: 1 } });
   });
 
   it('no muestra registros borrados', async () => {

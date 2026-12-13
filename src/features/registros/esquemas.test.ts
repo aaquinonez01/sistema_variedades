@@ -7,8 +7,7 @@ const valido = {
   numeroDocumento: '0912345678',
   nombreCliente: '  Jean Vivanco ',
   celular: '0994166458',
-  descripcionAlquiler: 'Traje de galleta',
-  numeroPrendas: '3',
+  trajes: [{ descripcion: 'Traje de galleta', piezas: '3' }],
   valorTotal: '20',
   valorRecibido: '10,50',
   fechaAlquiler: '2026-12-08',
@@ -30,7 +29,8 @@ describe('esquemaNuevoRegistro', () => {
     expect(r.nombreCliente).toBe('Jean Vivanco');
     expect(r.valorTotal).toBe(20);
     expect(r.valorRecibido).toBe(10.5);
-    expect(r.numeroPrendas).toBe(3);
+    expect(r.trajes).toEqual([{ descripcion: 'Traje de galleta', piezas: 3 }]);
+    expect(r.grupo).toEqual({ modo: 'NINGUNO' });
     expect(r.observacion).toBeUndefined();
   });
 
@@ -71,9 +71,12 @@ describe('esquemaNuevoRegistro', () => {
     );
   });
 
-  it('rechaza montos no numéricos y prendas en cero', () => {
+  it('rechaza montos no numéricos, piezas en cero y tickets sin trajes', () => {
     expect(errores({ ...valido, valorTotal: 'veinte' })).toContain('Monto inválido');
-    expect(errores({ ...valido, numeroPrendas: '0' })).toContain('Debe haber al menos 1 prenda');
+    expect(errores({ ...valido, trajes: [{ descripcion: 'Reno', piezas: '0' }] })).toContain(
+      'Cada traje lleva al menos 1 pieza',
+    );
+    expect(errores({ ...valido, trajes: [] })).toContain('Agrega al menos un traje');
   });
 });
 
@@ -154,7 +157,7 @@ describe('esquemaPasarARetiro', () => {
     const r = esquemaPasarARetiro.safeParse({
       ticketRetiro: 'R1',
       fechaAlquiler: '2026-12-12',
-      tipoGarantia: 'CEDULA',
+      garantia: { tipoGarantia: 'CEDULA' },
     });
     expect(r.success).toBe(false);
     expect(r.error?.issues[0]?.message).toBe('Escribe el número del documento');

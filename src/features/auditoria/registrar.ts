@@ -1,7 +1,7 @@
 import type { Prisma } from '@/generated/prisma/client';
 
 /** Módulos del sistema que dejan rastro. Al sumar uno nuevo, agrégalo aquí y en `formato.ts`. */
-export const MODULOS = ['STICKERS', 'USUARIOS', 'ACCESOS'] as const;
+export const MODULOS = ['STICKERS', 'GRUPOS', 'USUARIOS', 'ACCESOS'] as const;
 export type Modulo = (typeof MODULOS)[number];
 
 export type AccionAuditoria =
@@ -11,6 +11,14 @@ export type AccionAuditoria =
   | 'COBRAR'
   | 'PASAR_A_RETIRO'
   | 'MARCAR_RETIRADO'
+  | 'DEVOLVER'
+  | 'ENTREGAR_GARANTIA'
+  | 'CERRAR'
+  // Grupos
+  | 'CREAR_GRUPO'
+  | 'MODIFICAR_GRUPO'
+  | 'ABONAR_GRUPO'
+  | 'CERRAR_GRUPO'
   // Usuarios
   | 'CREAR_USUARIO'
   | 'DESACTIVAR_USUARIO'

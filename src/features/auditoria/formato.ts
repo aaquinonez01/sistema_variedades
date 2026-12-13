@@ -6,6 +6,7 @@ import type { Modulo } from './registrar';
 
 export const nombreDeModulo: Record<Modulo, string> = {
   STICKERS: 'Stickers',
+  GRUPOS: 'Grupos',
   USUARIOS: 'Usuarios',
   ACCESOS: 'Accesos',
 };
@@ -17,6 +18,13 @@ export const nombreDeAccion: Record<string, string> = {
   COBRAR: 'Cobró',
   PASAR_A_RETIRO: 'Pasó a Retiro',
   MARCAR_RETIRADO: 'Devolvió la garantía',
+  DEVOLVER: 'Recibió trajes de',
+  ENTREGAR_GARANTIA: 'Entregó la garantía de',
+  CERRAR: 'Cerró',
+  CREAR_GRUPO: 'Creó el grupo',
+  MODIFICAR_GRUPO: 'Modificó el grupo',
+  ABONAR_GRUPO: 'Abonó al grupo',
+  CERRAR_GRUPO: 'Cerró el grupo',
   CREAR_USUARIO: 'Creó el usuario',
   DESACTIVAR_USUARIO: 'Desactivó al usuario',
   REACTIVAR_USUARIO: 'Reactivó al usuario',
@@ -48,6 +56,21 @@ const NOMBRE_CAMPO: Record<string, string> = {
   estadoDocumento: 'Estado de la garantía',
   fechaRetiroDocumento: 'Devolvió la garantía',
   observacion: 'Observación',
+  trajes: 'Trajes',
+  garantia: 'Garantía',
+  titular: 'Dejada por',
+  reutilizada: 'Garantía compartida',
+  motivo: 'Motivo',
+  estado: 'Estado de la garantía',
+  fechaEntrega: 'Entregada',
+  // Grupos
+  grupo: 'Grupo',
+  responsable: 'Responsable',
+  totalAcordado: 'Precio acordado',
+  abonado: 'Abonado al grupo',
+  garantiasEntregadas: 'Garantías entregadas',
+  tickets: 'Tickets',
+  cerradoEn: 'Cerrado',
   // Usuarios
   nombre: 'Nombre',
   usuario: 'Usuario',
@@ -67,9 +90,22 @@ export function nombreDeCampo(campo: string): string {
   return NOMBRE_CAMPO[campo] ?? campo;
 }
 
-const MONTOS = new Set(['valorTotal', 'valorRecibido', 'cobrado', 'saldo', 'montoGarantia']);
+const MONTOS = new Set([
+  'valorTotal',
+  'valorRecibido',
+  'cobrado',
+  'saldo',
+  'montoGarantia',
+  'totalAcordado',
+  'abonado',
+]);
 const FECHAS = new Set(['fechaAlquiler', 'fechaDevolucionAcordada', 'fechaApartado']);
-const MOMENTOS = new Set(['fechaRetiroDisfraz', 'fechaRetiroDocumento']);
+const MOMENTOS = new Set([
+  'fechaRetiroDisfraz',
+  'fechaRetiroDocumento',
+  'fechaEntrega',
+  'cerradoEn',
+]);
 
 /** Navegador legible a partir del user-agent ("Edge en Windows"). */
 function navegadorLegible(ua: string): string {
@@ -115,7 +151,13 @@ export function formatearValor(campo: string, valor: unknown): string {
   if (campo === 'rol') return esRol(valor) ? nombreDeRol[valor] : String(valor);
   if (campo === 'activo') return valor ? 'Activo' : 'Desactivado';
   if (campo === 'sesionesCerradas') return valor ? 'Se cerraron' : 'Siguen abiertas';
-  if (campo === 'estadoDocumento') return valor === 'RETIRADO' ? 'Devuelta' : 'Guardada';
+  if (campo === 'estadoDocumento') return valor === 'RETIRADO' ? 'Cerrado' : 'Abierto';
+  if (campo === 'estado') return valor === 'RETIRADO' ? 'Entregada' : 'Guardada';
+  if (Array.isArray(valor))
+    return valor
+      .map((v) => (typeof v === 'object' && v ? Object.values(v).join(' ') : String(v)))
+      .join(' · ');
+  if (campo === 'totalAcordado' && valor === null) return 'Suma de los tickets';
   if (campo === 'momento') return valor === 'RETIRO' ? 'Al retirar el disfraz' : String(valor);
   if (campo === 'clave') return 'Cambiada (no se guarda)';
   if (campo === 'navegador' && typeof valor === 'string') return navegadorLegible(valor);
